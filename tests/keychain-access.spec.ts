@@ -11,6 +11,7 @@ test('OpenCode offers an explained unlock action on Overview and its provider pa
   await page.goto('/');
   const unlock = page.getByRole('button', { name: 'Unlock OpenCode Go / Go Plus saved connection' });
   await expect(unlock).toBeVisible();
+  await expect.poll(async () => String((await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.summary)).toContain('OpenCode Go / Go Plus: Unlock saved connection');
   await page.getByRole('button', { name: 'OpenCode Go / Go Plus details', exact: true }).click();
   await expect(page.getByRole('status')).toContainText('macOS Keychain needs permission');
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);

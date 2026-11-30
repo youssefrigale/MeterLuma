@@ -132,7 +132,8 @@ test('a custom panel shortcut is opt-in, survives imports and reloads, and can b
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, preferenceImport: preferenceDocument() });
   await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
   expect(await countCalls(page, 'set_panel_shortcut')).toBe(0);
-  await page.getByRole('combobox', { name: 'Shortcut modifiers' }).selectOption('Alt');
+  await page.getByRole('combobox', { name: 'Shortcut modifiers' }).click();
+  await page.getByRole('option', { name: 'Command / Ctrl + Alt', exact: true }).click();
   await page.getByRole('textbox', { name: 'Shortcut letter' }).fill('k');
   await page.getByRole('button', { name: 'Apply shortcut', exact: true }).click();
   await expect(page.getByText('Active: Command / Ctrl+Alt+K', { exact: true })).toBeVisible();

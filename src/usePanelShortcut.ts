@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { m } from './i18n';
 
 export function usePanelShortcut(saved: string | undefined, remember: (shortcut: string | undefined) => boolean) {
   const rememberLatest = useRef(remember);
@@ -16,11 +17,11 @@ export function usePanelShortcut(saved: string | undefined, remember: (shortcut:
     }
     finally { setBusy(false); }
   }
-  function reportFailure(reason: unknown) { setError(typeof reason === 'string' ? reason : 'The shortcut could not be changed. Try again.'); }
+  function reportFailure(reason: unknown) { setError(typeof reason === 'string' ? reason : m.settings.shortcut.failed); }
   async function apply(shortcut: string | null) {
     try {
       const registered = await activate(shortcut);
-      if (!rememberLatest.current(registered ?? undefined)) setError('The shortcut changed for this session, but could not be saved for next time.');
+      if (!rememberLatest.current(registered ?? undefined)) setError(m.settings.shortcut.notSaved);
     } catch (reason) { reportFailure(reason); }
   }
   // Restore once per WebView session; display preference imports never register keyboard bindings.

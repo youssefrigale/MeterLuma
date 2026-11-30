@@ -1,5 +1,7 @@
 # OpenUsage issue audit for MeterLuma
 
+This is the October issue-review record. For later desktop changes, including Windows notifications, additional-provider thresholds and menu bar pinning, see [current readiness](launch.md) and the [provider verification matrix](provider-verification.md).
+
 Source: [robinebers/openusage issues](https://github.com/robinebers/openusage/issues), retrieved 2026-10-26. Snapshot: 587 issues (65 open, 522 closed), including issue bodies and 1,307 retrieved comments. Pull requests are excluded.
 
 **Review complete; implementation has stated limits.** Every one of the 587 issues has an individual disposition below. The owner requested all issues and requested providers. Pending/partly implemented rows identify remaining work; reviewing a request does not mean implementing every upstream product feature. Implemented safeguards do not imply complete feature parity or positive live QA for every provider. Existing owner data and provider sign-ins must be preserved; new integrations remain disconnected until explicitly chosen. No release or publication is authorized.

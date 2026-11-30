@@ -1,11 +1,11 @@
-import { CURSOR_UNOFFICIAL, NOT_AFFILIATED } from './format';
+import { m } from './i18n';
 
 export function UnofficialBadge() {
-  return <span className="unofficial-badge" title={CURSOR_UNOFFICIAL}>Unofficial</span>;
+  return <span className="unofficial-badge" title={m.common.cursorUnofficial}>{m.common.unofficial}</span>;
 }
 export function UnofficialNote({ className = '' }: { className?: string }) {
-  return <p className={`unofficial-note ${className}`}><UnofficialBadge/> {CURSOR_UNOFFICIAL}</p>;
+  return <p className={`unofficial-note ${className}`}><UnofficialBadge/> {m.common.cursorUnofficial}</p>;
 }
 export function NotAffiliated({ className = '' }: { className?: string }) {
-  return <p className={`not-affiliated ${className}`}>{NOT_AFFILIATED}</p>;
+  return <p className={`not-affiliated ${className}`}>{m.common.notAffiliated}</p>;
 }

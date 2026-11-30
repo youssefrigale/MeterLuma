@@ -57,6 +57,33 @@ test('priced Codex history contributes to the combined Cost total in every range
   }
 });
 
+test('Costs reports the selected period’s unpriced models and each account’s history coverage', async ({ page }) => {
+  const codex = { ...history({ recordedDays: 2, tokens: 100, cost: 0.5 }), rateTableDate: '2026-11-30' };
+  Object.assign(codex.days.at(-1)!, { estimatedCostUsd: 0, unpricedTokens: 100, unpricedModels: { 'custom-model': 100 } });
+  Object.assign(codex.days.at(-2)!, { unpricedTokens: 20, unpricedModels: { 'another-model': 20 } });
+  await nativeBridge(page, {
+    settings: { legalVersion: LEGAL, liveProviders: ['claude', 'codex'] },
+    histories: { claude: history({ cost: 1 }), codex },
+  });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  const codexRow = page.locator('.quick-cost-legend li').filter({ hasText: 'Codex' });
+  await expect(codexRow.locator('strong')).toHaveText('Not priced');
+  await expect(page.locator('.quick-cost-amount')).toHaveText('$1.00');
+  await expect(page.locator('.quick-cost-notes')).toContainText('Excludes 100 tokens');
+  await expect(page.getByText('Rate table updated Nov 30, 2026.')).toBeVisible();
+  const models = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Unpriced models · Codex' }) });
+  await models.locator('summary').click();
+  await expect(models.getByText('custom-model · 100 tokens')).toBeVisible();
+  await expect(models.getByText('another-model')).toHaveCount(0);
+  await page.getByRole('button', { name: '30 Days', exact: true }).click();
+  await expect(codexRow).toContainText('Since Oct 14');
+  await expect(page.locator('.quick-cost-legend li').filter({ hasText: 'Claude' })).toContainText('Last 30 days');
+  await expect(page.locator('.quick-cost-amount')).toHaveText('$30.50');
+  await expect(models.getByText('another-model · 20 tokens')).toBeVisible();
+  await expect(page.locator('.quick-cost-notes')).toContainText('Excludes 120 tokens');
+});
+
 for (const recorded of [false, true]) test(`Codex stays visible in Cost ${recorded ? 'with unpriced history' : 'when usage lookup fails'}`, async ({ page }) => {
   await nativeBridge(page, {
     settings: { legalVersion: LEGAL, liveProviders: ['codex'], enabled: ['codex'] },

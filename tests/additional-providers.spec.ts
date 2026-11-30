@@ -155,3 +155,108 @@ test('many connected providers keep the Mac footer and settings reachable on a s
   await expect(page.getByRole('button', { name: /^MeterLuma .+ options$/ })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
+
+test('picker searches an account label, filters its source and locates dashboard-only providers', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, additionalConnections: [{ ...connection('deepseek'), label: 'Studio' }] }, additional: { deepseek: balance } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByText('More providers', { exact: true }).click();
+  const search = page.getByRole('searchbox', { name: 'Search providers' });
+  const filter = page.getByRole('combobox', { name: 'Filter providers' });
+  await search.fill('studiO');
+  await expect(page.getByRole('button', { name: 'Disconnect DeepSeek' })).toBeVisible();
+  await filter.click();
+  await page.getByRole('option', { name: 'CLI', exact: true }).click();
+  await expect(page.getByText('No matching providers.')).toBeVisible();
+  await search.fill('');
+  await expect(page.getByRole('button', { name: 'Connect Qoder', exact: true })).toBeVisible();
+  await filter.click();
+  await page.getByRole('option', { name: 'All', exact: true }).click();
+  await search.fill('duck');
+  await expect(page.getByRole('button', { name: 'Open Duck.ai dashboard' })).toBeVisible();
+});
+
+test('a key replacement refuses the secure write if its new account label cannot be saved', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, additionalConnections: [connection('deepseek')] }, additional: { deepseek: balance } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByText('More providers', { exact: true }).click();
+  await page.getByRole('button', { name: 'Replace DeepSeek key' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Connect DeepSeek' });
+  await dialog.getByLabel('API key').fill('synthetic-replacement');
+  await dialog.getByLabel('Account label').fill('New account');
+  await dialog.getByRole('checkbox').check();
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
+  await dialog.getByRole('button', { name: 'Connect DeepSeek' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('settings could not be saved');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).additionalConnections, SETTINGS_KEY)).toEqual([connection('deepseek')]);
+  expect((await nativeCalls(page)).filter(call => call.command === 'finish_connection_change').map(call => call.args.saved)).toEqual([false]);
+});
+
+test('interrupted credential cleanup can finish after a restart without reloading usage', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, pendingCredentialRemovals: ['external-deepseek'] } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByText('More providers', { exact: true }).click();
+  const row = page.locator('.provider-picker-row').filter({ has: page.getByRole('heading', { name: 'DeepSeek', exact: true }) });
+  await row.getByRole('button', { name: 'Finish removing saved key' }).click();
+  await expect(row.getByRole('button', { name: 'Finish removing saved key' })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: 'Connect DeepSeek' })).toBeVisible();
+  expect(await countCalls(page, 'refresh_additional_provider')).toBe(0);
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).pendingCredentialRemovals, SETTINGS_KEY)).toEqual([]);
+});
+
+test('a provider response with no supported reading cannot save a new key', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL }, additional: { deepseek: { amounts: [], metrics: [] } } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByText('More providers', { exact: true }).click();
+  await page.getByRole('button', { name: 'Connect DeepSeek', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Connect DeepSeek' });
+  await dialog.getByLabel('API key').fill('synthetic-key');
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Connect DeepSeek' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('unsupported usage snapshot');
+  expect(await page.evaluate(key => JSON.parse(localStorage.getItem(key)!).additionalConnections ?? [], SETTINGS_KEY)).toEqual([]);
+  expect((await nativeCalls(page)).filter(call => call.command === 'finish_connection_change').map(call => call.args.saved)).toEqual([false]);
+});
+
+for (const interrupt of ['before', 'after'] as const) test(`restart resolves an interrupted replacement ${interrupt} the vault commit before reading its balance`, async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, additionalConnections: [{ ...connection('deepseek'), label: 'Original account' }] }, additional: { deepseek: balance }, interruptCredentialWrite: interrupt });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByText('More providers', { exact: true }).click();
+  await page.getByRole('button', { name: 'Replace DeepSeek key' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Connect DeepSeek' });
+  await dialog.getByLabel('Account label').fill('Replacement account');
+  await dialog.getByLabel('API key').fill('synthetic-new');
+  await dialog.getByRole('checkbox').check();
+  await dialog.getByRole('button', { name: 'Connect DeepSeek' }).click();
+  const preferences = () => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), SETTINGS_KEY);
+  await expect.poll(async () => (await preferences()).pendingCredentialWrites?.length).toBe(1);
+  expect((await preferences()).additionalConnections[0].label).toBe('Original account');
+  if (interrupt === 'after') await expect.poll(() => page.evaluate(() => sessionStorage.getItem('mock-vault.deepseek'))).toBeTruthy();
+  await page.reload();
+  await expect.poll(async () => (await preferences()).pendingCredentialWrites).toEqual([]);
+  expect((await preferences()).additionalConnections[0].label).toBe(interrupt === 'after' ? 'Replacement account' : 'Original account');
+  await expect.poll(() => countCalls(page, 'refresh_additional_provider')).toBeGreaterThan(0);
+  const commands = (await nativeCalls(page)).map(call => call.command);
+  expect(commands.indexOf('saved_connection_matches')).toBeLessThan(commands.indexOf('refresh_additional_provider'));
+  expect(await page.evaluate(key => localStorage.getItem(key), SETTINGS_KEY)).not.toContain('synthetic-new');
+});
+
+test('an unreadable interrupted key stays isolated until the owner explicitly disconnects it', async ({ page }) => {
+  const pending = { id: 'external-deepseek', generation: 'cf7217dc-4fbe-4a82-8144-050c726f15c2', label: 'Replacement account' };
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, pendingCredentialWrites: [pending], additionalConnections: [connection('deepseek')] }, generationError: 'Saved token could not be read.' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  const interrupted = page.getByRole('group', { name: 'DeepSeek', exact: true });
+  await expect(interrupted.getByRole('status')).toHaveText('Saved token could not be read.');
+  expect(await countCalls(page, 'refresh_additional_provider')).toBe(0);
+  await interrupted.getByRole('button', { name: 'Disconnect DeepSeek' }).click();
+  await expect(interrupted).toHaveCount(0);
+  const settings = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), SETTINGS_KEY);
+  await expect.poll(() => page.evaluate(key => JSON.parse(localStorage.getItem(key)!).pendingCredentialRemovals, SETTINGS_KEY)).toEqual([]);
+  expect(settings.additionalConnections).toEqual([]);
+  expect(settings.pendingCredentialWrites).toEqual([]);
+});

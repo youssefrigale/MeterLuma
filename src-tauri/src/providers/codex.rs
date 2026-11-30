@@ -119,7 +119,44 @@ impl Drop for Server { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.
 
 fn hello() -> Value { json!({"id":0,"method":"initialize","params":{"clientInfo":{"name":"meterluma","title":"MeterLuma","version":env!("CARGO_PKG_VERSION")}}}) }
 
-pub fn limits(root: &Path) -> Result<Value, String> {
+#[derive(Clone, Debug)]
+pub(super) struct LookupError {
+    pub message: String,
+    pub retry_seconds: Option<u64>,
+}
+
+impl From<String> for LookupError {
+    fn from(message: String) -> Self { Self { message, retry_seconds: None } }
+}
+impl From<&str> for LookupError {
+    fn from(message: &str) -> Self { message.to_owned().into() }
+}
+
+fn quota_error(error: &Value, token: bool) -> LookupError {
+    // An app-server internal error may contain a backend URL and response body. Read only its
+    // status and known auth messages; do not return or search the body for error indicators.
+    let message = error["message"].as_str().unwrap_or_default();
+    let http = message.split_once(";").map_or(message, |(head, _)| head);
+    let cli_status = http.strip_prefix("failed to fetch codex rate limits: ")
+        .or_else(|| http.strip_prefix("failed to fetch rate limits: "))
+        .and_then(|details| details.split_once(" failed: "))
+        .and_then(|(_, status)| status.split_whitespace().next()?.parse().ok());
+    let data = &error["data"];
+    let status = data["httpStatusCode"].as_u64().or_else(|| data["statusCode"].as_u64())
+        .or_else(|| error["code"].as_u64()).or(cli_status);
+    if status == Some(429) {
+        let retry = data.get("retryAfterSeconds").unwrap_or(&data["retryAfter"]);
+        let numeric = retry.as_u64().map(|n| n.to_string());
+        let seconds = super::cooldowns::retry_seconds(numeric.as_deref().or_else(|| retry.as_str()), chrono::Utc::now().timestamp_millis());
+        return LookupError { message: "The provider is limiting requests. Wait for the retry time.".into(), retry_seconds: Some(seconds) };
+    }
+    if matches!(status, Some(401 | 403)) || matches!(message, "codex account authentication required to read rate limits" | "chatgpt authentication required to read rate limits") {
+        return if token { "The Codex account token cannot read subscription limits. Replace it in Connections." } else { "Codex could not read quotas. Sign in using the official CLI; API-key-only accounts may not provide plan quotas." }.into();
+    }
+    "The Codex quota lookup could not complete.".into()
+}
+
+pub fn limits(root: &Path) -> Result<Value, LookupError> {
     let program = executable().ok_or("Install the official Codex CLI and sign in there to read quotas. Local history still works.")?;
     let mut command = Command::new(program);
     command.args(["app-server", "--listen", "stdio://"]).env("CODEX_HOME", root)
@@ -155,7 +192,7 @@ impl Drop for TokenHome {
     }
 }
 
-pub fn limits_with_token(token: &super::tokens::AccountToken) -> Result<Value, String> {
+pub fn limits_with_token(token: &super::tokens::AccountToken) -> Result<Value, LookupError> {
     let program = executable().ok_or("Install the official Codex CLI to use a supplied account token. No CLI sign-in or local history is required.")?;
     let home = TokenHome::new()?;
     let mut command = Command::new(program);
@@ -172,11 +209,11 @@ pub fn limits_with_token(token: &super::tokens::AccountToken) -> Result<Value, S
     exchange_token(input, output, Duration::from_secs(30), Some(token))
 }
 
-fn exchange(input: impl Write, output: impl Read + Send + 'static, limit: Duration) -> Result<Value, String> {
+fn exchange(input: impl Write, output: impl Read + Send + 'static, limit: Duration) -> Result<Value, LookupError> {
     exchange_token(input, output, limit, None)
 }
 
-fn exchange_token(mut input: impl Write, output: impl Read + Send + 'static, limit: Duration, token: Option<&super::tokens::AccountToken>) -> Result<Value, String> {
+fn exchange_token(mut input: impl Write, output: impl Read + Send + 'static, limit: Duration, token: Option<&super::tokens::AccountToken>) -> Result<Value, LookupError> {
     let (sender, receiver) = mpsc::sync_channel(8);
     std::thread::spawn(move || {
         let mut reader = BufReader::new(output);
@@ -202,7 +239,10 @@ fn exchange_token(mut input: impl Write, output: impl Read + Send + 'static, lim
     let deadline = Instant::now() + limit;
     loop {
         let wait = deadline.checked_duration_since(Instant::now()).ok_or("Codex quota lookup timed out. Local history is still available.")?;
-        let line = receiver.recv_timeout(wait).map_err(|_| "Codex quota lookup timed out or closed. Update the official CLI and sign in again.")?
+        let line = receiver.recv_timeout(wait).map_err(|error| match error {
+            mpsc::RecvTimeoutError::Timeout => "Codex quota lookup timed out. Local history is still available.",
+            mpsc::RecvTimeoutError::Disconnected => "The Codex quota lookup could not complete.",
+        })?
             .map_err(|_| "The Codex app-server response exceeded the safe size limit.")?;
         let value: Value = serde_json::from_slice(&line).map_err(|_| "The Codex app-server returned an unsupported response.")?;
         if value["method"] == "account/chatgptAuthTokens/refresh" {
@@ -219,7 +259,7 @@ fn exchange_token(mut input: impl Write, output: impl Read + Send + 'static, lim
             if value.get("error").is_some() || value["result"]["type"] != "chatgptAuthTokens" { return Err("Codex could not accept the account token. Check the token and account ID, and update the official CLI if needed.".into()); }
             send(json!({"id":1,"method":"account/rateLimits/read"}))?;
         } else if value["id"] == 1 {
-            if value.get("error").is_some() { return Err(if token.is_some() { "The Codex account token cannot read subscription limits. Replace it in Connections." } else { "Codex could not read quotas. Sign in using the official CLI; API-key-only accounts may not provide plan quotas." }.into()); }
+            if let Some(error) = value.get("error") { return Err(quota_error(error, token.is_some())); }
             return Ok(value["result"].clone());
         }
         // No inference, thread, or tool methods are sent. External token auth is memory-only.
@@ -333,14 +373,33 @@ mod tests {
         assert_eq!(methods.iter().map(|row| row["method"].as_str().unwrap()).collect::<Vec<_>>(), ["initialize", "initialized", "account/rateLimits/read"]);
         assert_eq!(methods[0]["params"]["clientInfo"]["version"], env!("CARGO_PKG_VERSION"));
         let oversized = exchange(Vec::new(), std::io::Cursor::new(vec![b'x'; 1_048_577]), Duration::from_secs(5)).err().unwrap();
-        assert!(oversized.contains("safe size limit"));
-        assert!(exchange(Vec::new(), std::io::empty(), Duration::from_secs(5)).err().unwrap().contains("closed"));
-        assert!(exchange(Vec::new(), std::io::Cursor::new(b"{\"id\":0,\"error\":{}}\n".to_vec()), Duration::from_secs(5)).err().unwrap().contains("initialization failed"));
+        assert!(oversized.message.contains("safe size limit"));
+        assert!(exchange(Vec::new(), std::io::empty(), Duration::from_secs(5)).err().unwrap().message.contains("could not complete"));
+        assert!(exchange(Vec::new(), std::io::Cursor::new(b"{\"id\":0,\"error\":{}}\n".to_vec()), Duration::from_secs(5)).err().unwrap().message.contains("initialization failed"));
         struct Stall;
         impl Read for Stall { fn read(&mut self, _: &mut [u8]) -> std::io::Result<usize> { std::thread::sleep(Duration::from_secs(2)); Ok(0) } }
         let started = Instant::now();
-        assert!(exchange(Vec::new(), Stall, Duration::from_millis(100)).err().unwrap().contains("timed out"));
+        assert!(exchange(Vec::new(), Stall, Duration::from_millis(100)).err().unwrap().message.contains("timed out"));
         assert!(started.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn quota_rpc_errors_keep_auth_throttling_and_backend_failures_distinct() {
+        for (error, kind, seconds) in [
+            (json!({"code":-32600,"message":"chatgpt authentication required to read rate limits"}), "sign_in_required", None),
+            (json!({"code":-32603,"message":"failed to fetch codex rate limits: GET https://example.invalid/usage failed: 401 Unauthorized; content-type=text/plain; body=private"}), "sign_in_required", None),
+            (json!({"code":-32603,"message":"failed to fetch codex rate limits: GET https://example.invalid/usage failed: 429 Too Many Requests; content-type=text/plain; body=private"}), "rate_limited", Some(300)),
+            (json!({"code":-32603,"data":{"statusCode":429,"retryAfterSeconds":93},"message":"private"}), "rate_limited", Some(93)),
+            (json!({"code":-32603,"message":"failed to fetch codex rate limits: GET https://example.invalid/usage failed: 503 Service Unavailable; content-type=text/plain; body=failed: 401 private"}), "unavailable", None),
+            (json!({"code":-32603,"message":"failed to fetch codex rate limits: no snapshots returned"}), "unavailable", None),
+        ] {
+            let replies = format!("{}\n{}\n", json!({"id":0,"result":{}}), json!({"id":1,"error":error}));
+            let failed = exchange(Vec::new(), std::io::Cursor::new(replies.into_bytes()), Duration::from_secs(2)).unwrap_err();
+            assert_eq!(failed.retry_seconds, seconds);
+            let failure = super::super::ProviderFailure::new(failed.message, seconds.map(|s| s as i64 * 1000), None);
+            assert_eq!(failure.code, kind);
+            assert!(!failure.message.contains("private") && !failure.message.contains("example.invalid"));
+        }
     }
 
     #[test]
@@ -359,11 +418,11 @@ mod tests {
         let refresh = b"{\"method\":\"account/chatgptAuthTokens/refresh\",\"id\":9,\"params\":{}}\n";
         let mut sent = Vec::new();
         let error = exchange_token(&mut sent, std::io::Cursor::new(refresh.to_vec()), Duration::from_secs(2), Some(&token)).err().unwrap();
-        assert!(error.contains("expired"));
-        assert!(!error.contains(&token.access_token));
+        assert!(error.message.contains("expired"));
+        assert!(!error.message.contains(&token.access_token));
         let rejected = b"{\"id\":0,\"result\":{}}\n{\"id\":2,\"error\":{\"message\":\"synthetic-access-token\"}}\n";
         let error = exchange_token(Vec::new(), std::io::Cursor::new(rejected.to_vec()), Duration::from_secs(2), Some(&token)).err().unwrap();
-        assert!(!error.contains(&token.access_token));
+        assert!(!error.message.contains(&token.access_token));
         let home = TokenHome::new().unwrap(); let path = home.path.clone();
         assert!(!path.join("auth.json").exists());
         assert!(!path.join("config.toml").exists());

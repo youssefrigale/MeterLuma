@@ -1,3 +1,5 @@
+import { m } from './i18n';
+
 export type QuotaState = 'live' | 'rate_limited' | 'sign_in_required' | 'unavailable';
 export interface QuotaFailure { code: Exclude<QuotaState, 'live'>; message: string; retryAt?: number; lastSnapshot?: import('./model').Provider }
 
@@ -14,5 +16,5 @@ export function quotaFailure(reason: unknown): QuotaFailure {
 
 export function retryCountdown(retryAt: number, now: number) {
   const minutes = Math.max(1, Math.ceil((retryAt - now) / 60000));
-  return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
+  return minutes >= 60 ? m.common.duration.hoursMinutes(Math.floor(minutes / 60), minutes % 60) : m.common.duration.minutes(minutes);
 }

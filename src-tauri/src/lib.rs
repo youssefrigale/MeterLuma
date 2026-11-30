@@ -10,6 +10,8 @@ mod quick;
 mod websites;
 mod placement;
 mod tray_status;
+mod usage_wake;
+mod i18n;
 
 use std::time::{Duration, SystemTime};
 use tauri::{
@@ -21,21 +23,37 @@ use tauri::{
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle) { app.exit(0); }
 
-/// Windows keeps 127 UTF-16 units of a notification-area tooltip; shorten on a character boundary instead.
-fn tooltip(summary: &str) -> String {
+/// Tray menu items whose text follows the panel's language.
+struct TrayMenu { show: MenuItem<tauri::Wry>, update: MenuItem<tauri::Wry>, quit: MenuItem<tauri::Wry> }
+
+/// The panel's language, for the tray menu, update and file dialogs and notification titles.
+#[tauri::command]
+fn set_language(app: tauri::AppHandle, language: String) -> Result<(), String> {
+    i18n::set(i18n::Language::parse(&language).ok_or("Unsupported language")?);
+    let text = i18n::text();
+    if let Some(menu) = app.try_state::<TrayMenu>() {
+        for (item, label) in [(&menu.show, text.open), (&menu.update, text.check_updates), (&menu.quit, text.quit)] {
+            item.set_text(label).map_err(|_| "The tray menu language could not be updated")?;
+        }
+    }
+    Ok(())
+}
+
+fn tooltip(summary: &str, macos: bool) -> Result<String, &'static str> {
+    let max = if macos { 1024 } else { 160 };
+    if summary.chars().take(max + 1).count() > max { return Err("Tray summary is too long"); }
     let text = format!("MeterLuma · {summary}");
-    if text.encode_utf16().count() <= 127 { return text; }
+    // Windows reserves the last UTF-16 unit of its 128-unit buffer for the terminator.
+    if macos || text.encode_utf16().count() <= 127 { return Ok(text); }
     let mut units = 0;
     let mut short: String = text.chars().take_while(|character| { units += character.len_utf16(); units <= 126 }).collect();
     short.push('…');
-    short
+    Ok(short)
 }
 
 #[tauri::command]
 fn set_tray_summary(app: tauri::AppHandle, summary: String, status: Option<tray_status::TrayStatus>, items: Option<Vec<tray_status::TrayStatus>>, more: Option<u8>) -> Result<(), String> {
-    if summary.chars().count() > 160 {
-        return Err("Tray summary is too long".into());
-    }
+    let text = tooltip(&summary, cfg!(target_os = "macos"))?;
     if let Some(status) = &status { status.title()?; }
     // Several providers chosen for the macOS menu bar; the Windows notification area shows the icon only.
     let strip = tray_status::Strip::new(items.unwrap_or_default(), more.unwrap_or(0))?;
@@ -44,7 +62,7 @@ fn set_tray_summary(app: tauri::AppHandle, summary: String, status: Option<tray_
     tray_status::update(&app, &tray, status.as_ref(), &strip)?;
     #[cfg(not(target_os = "macos"))]
     let _ = strip;
-    tray.set_tooltip(Some(tooltip(&summary)))
+    tray.set_tooltip(Some(text))
         .map_err(|_| "The tray tooltip could not be updated".into())
 }
 
@@ -107,18 +125,19 @@ mod updates {
         let asked = asked || ASKED.load(Ordering::SeqCst);
         match result {
             Ok(Some(update)) => {
-                let question = format!("MeterLuma {} is available. You have version {}.\n\nDownload and install it now? MeterLuma restarts to finish the update.", update.version, env!("CARGO_PKG_VERSION"));
-                let install = app.dialog().message(question).title("Update available").kind(MessageDialogKind::Info)
-                    .buttons(MessageDialogButtons::OkCancelCustom("Install and restart".into(), "Later".into())).blocking_show();
+                let text = crate::i18n::text();
+                let question = crate::i18n::fill(text.update_question, &[("new", &update.version), ("current", env!("CARGO_PKG_VERSION"))]);
+                let install = app.dialog().message(question).title(text.update_available).kind(MessageDialogKind::Info)
+                    .buttons(MessageDialogButtons::OkCancelCustom(text.install_restart.into(), text.later.into())).blocking_show();
                 if install {
                     match tauri::async_runtime::block_on(update.download_and_install(|_, _| {}, || {})) {
                         Ok(()) => app.restart(),
-                        Err(error) => tell(app, MessageDialogKind::Error, "Update failed", format!("The update could not be installed. {error}")),
+                        Err(error) => tell(app, MessageDialogKind::Error, text.update_failed, crate::i18n::fill(text.update_failed_body, &[("error", &error.to_string())])),
                     }
                 }
             }
-            Ok(None) if asked => tell(app, MessageDialogKind::Info, "MeterLuma is up to date", format!("Version {} is the latest version.", env!("CARGO_PKG_VERSION"))),
-            Err(error) if asked => tell(app, MessageDialogKind::Error, "Update check failed", format!("MeterLuma could not check for updates. {error}")),
+            Ok(None) if asked => { let text = crate::i18n::text(); tell(app, MessageDialogKind::Info, text.up_to_date, crate::i18n::fill(text.up_to_date_body, &[("version", env!("CARGO_PKG_VERSION"))])) }
+            Err(error) if asked => { let text = crate::i18n::text(); tell(app, MessageDialogKind::Error, text.check_failed, crate::i18n::fill(text.check_failed_body, &[("error", &error.to_string())])) }
             Err(error) => eprintln!("Automatic update check failed: {error}"),
             Ok(None) => {}
         }
@@ -166,9 +185,10 @@ pub fn run() {
     let builder = if updates { builder.plugin(tauri_plugin_updater::Builder::new().build()) } else { builder };
     builder
         .manage(quick::QuickState::default())
+        .manage(usage_wake::UsageWake::default())
         .manage(panel_shortcut::PanelShortcut::default())
         .manage(history::HistoryService::new())
-        .invoke_handler(tauri::generate_handler![set_tray_summary, providers::refresh_provider, providers::manual::connect_account_token, providers::manual::unlock_saved_connection, providers::manual::forget_account_token, providers::additional::refresh_additional_provider, providers::additional::connect_additional_provider, providers::additional::forget_additional_provider, history::read_usage_history, profiles::validate_profile, profiles::discover_local_providers, exports::save_usage_export, exports::save_support_export, exports::open_preferences_import, notifications::open_notification_settings, notifications::notification_permission, notifications::request_notification_permission, notifications::queue_usage_notification, panel_shortcut::set_panel_shortcut, desktop_preferences::startup_enabled, desktop_preferences::set_startup_enabled, quick::resize_quick, quick::panel_pinned, quick::set_panel_pinned, websites::open_provider_page, quit_app])
+        .invoke_handler(tauri::generate_handler![set_tray_summary, set_language, usage_wake::set_usage_wake, providers::refresh_provider, providers::connection_change::finish_connection_change, providers::connection_change::saved_connection_matches, providers::manual::connect_account_token, providers::manual::unlock_saved_connection, providers::manual::forget_account_token, providers::additional::refresh_additional_provider, providers::additional::connect_additional_provider, providers::additional::forget_additional_provider, history::read_usage_history, profiles::validate_profile, profiles::discover_local_providers, exports::save_usage_export, exports::save_support_export, exports::open_preferences_import, notifications::open_notification_settings, notifications::notification_permission, notifications::request_notification_permission, notifications::queue_usage_notification, panel_shortcut::set_panel_shortcut, desktop_preferences::startup_enabled, desktop_preferences::set_startup_enabled, quick::resize_quick, quick::panel_pinned, quick::set_panel_pinned, websites::open_provider_page, quit_app])
         .setup(move |app| {
             // Created here rather than on the builder so a second instance exits before touching the provider caches.
             app.manage(providers::ProviderService::new().map_err(|error| format!("Provider networking could not be initialized: {error}"))?);
@@ -176,15 +196,16 @@ pub fn run() {
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             notifications::present_while_active();
-            quick::create(app)?;
             if let Err(error) = desktop_preferences::initialize(app.handle()) {
                 eprintln!("Could not initialize Start at login: {error}");
             }
             let version = MenuItem::with_id(app, "version", format!("MeterLuma {}", env!("CARGO_PKG_VERSION")), false, None::<&str>)?;
             let separator = PredefinedMenuItem::separator(app)?;
-            let show = MenuItem::with_id(app, "show", "Open MeterLuma", true, None::<&str>)?;
-            let update = MenuItem::with_id(app, "update", "Check for updates…", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "Quit MeterLuma", true, None::<&str>)?;
+            let text = i18n::text();
+            let show = MenuItem::with_id(app, "show", text.open, true, None::<&str>)?;
+            let update = MenuItem::with_id(app, "update", text.check_updates, true, None::<&str>)?;
+            let quit = MenuItem::with_id(app, "quit", text.quit, true, None::<&str>)?;
+            app.manage(TrayMenu { show: show.clone(), update: update.clone(), quit: quit.clone() });
             let mut items: Vec<&dyn IsMenuItem<tauri::Wry>> = vec![&version, &separator, &show];
             if updates { items.push(&update); }
             items.push(&quit);
@@ -209,6 +230,10 @@ pub fn run() {
                     _ => {}
                 })
                 .build(app)?;
+            // The hidden panel can publish its first reading as soon as its webview loads.
+            quick::create(app)?;
+            #[cfg(target_os = "macos")]
+            usage_wake::observe_system_resume(app.handle());
             #[cfg(feature = "updater")]
             if updates { updates::schedule(app.handle()); }
             Ok(())
@@ -239,12 +264,20 @@ mod tests {
     use serde_json::json;
     #[test]
     fn tray_tooltip_is_neutral_and_fits_the_windows_limit() {
-        assert_eq!(tooltip("Codex 42% left"), "MeterLuma · Codex 42% left");
-        let long = tooltip(&"Cursor 80% · ".repeat(12));
+        assert_eq!(tooltip("Codex 42% left", false).unwrap(), "MeterLuma · Codex 42% left");
+        let long = tooltip(&"Cursor 80% · ".repeat(12), false).unwrap();
         assert_eq!(long.encode_utf16().count(), 127);
         assert!(long.ends_with('…'));
-        let wide = tooltip(&"😀".repeat(80));
+        let wide = tooltip(&"😀".repeat(80), false).unwrap();
         assert!(wide.encode_utf16().count() <= 127 && wide.ends_with('…'));
+    }
+    #[test]
+    fn mac_tooltip_retains_full_readings_and_warnings_within_its_own_bound() {
+        let summary = "Claude Session 83% left (cached) · Codex Weekly 27% left · Claude: usage lookup failed; OpenCode Go / Go Plus: Unlock saved connection; Claude: cached usage";
+        assert_eq!(tooltip(summary, true).unwrap(), format!("MeterLuma · {summary}"));
+        assert!(tooltip(&"😀".repeat(1024), true).is_ok());
+        assert!(tooltip(&"😀".repeat(1025), true).is_err());
+        assert!(tooltip(&"x".repeat(161), false).is_err());
     }
     #[test]
     fn updater_starts_only_with_a_key_and_https_endpoints() {

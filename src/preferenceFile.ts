@@ -1,5 +1,6 @@
 import { settingsFromValue, type Settings } from './model';
 import { APP_VERSION } from './format';
+import { m } from './i18n';
 
 const fields = ['theme', 'remaining', 'refreshMinutes', 'enabled', 'resetStyle', 'timeFormat', 'providerOrder', 'historyDays', 'pacing', 'compactOverview', 'trayMetric'] as const;
 export type DisplayPreferences = Pick<Settings, typeof fields[number]>;
@@ -30,6 +31,5 @@ export function preferenceChanges(current: Settings, imported: DisplayPreference
   return fields.filter(field => JSON.stringify(previous[field]) !== JSON.stringify(imported[field]));
 }
 
-export const preferenceNames: Record<keyof DisplayPreferences, string> = {
-  theme: 'Appearance', remaining: 'Usage mode', refreshMinutes: 'Refresh interval', enabled: 'Provider visibility', resetStyle: 'Reset timers', timeFormat: 'Time format', providerOrder: 'Provider order', historyDays: 'History window', pacing: 'Usage projection', compactOverview: 'Overview spacing', trayMetric: 'Menu bar allowance',
-};
+// Read at display time, so the names follow the chosen language.
+export const preferenceName = (field: keyof DisplayPreferences): string => m.settings.backup.fields[field];

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { hasProviderConsent } from './legal';
 import type { ProviderId, Settings } from './model';
+import { m } from './i18n';
 
 // Discovery returns provider names only. Credentials remain in the native process.
 export function useLocalDiscovery(settings: Settings, update: (value: Partial<Settings>) => void) {
@@ -11,7 +12,7 @@ export function useLocalDiscovery(settings: Settings, update: (value: Partial<Se
   const latestUpdate = useRef(update);
   latestUpdate.current = update;
   const candidates = JSON.stringify(settings.enabled.filter(id =>
-    !settings.liveProviders.includes(id) && !settings.ignoredLocalProviders?.includes(id)
+    !settings.liveProviders.includes(id) && !settings.ignoredLocalProviders?.includes(id) && !settings.pendingCredentialRemovals?.includes(id) && !settings.pendingCredentialWrites?.some(row => row.id === id)
     && !settings.profiles.some(profile => profile.providerId === id)));
   useEffect(() => {
     if (!isTauri() || settings.demo || !hasProviderConsent(settings) || candidates === '[]') { setChecking(false); return; }
@@ -25,7 +26,7 @@ export function useLocalDiscovery(settings: Settings, update: (value: Partial<Se
         liveProviders: [...new Set([...settings.liveProviders, ...selected])],
         tokenProviders: (settings.tokenProviders ?? []).filter(id => !selected.includes(id)),
       });
-    }).catch(() => { if (active) setError('Local connections could not be checked. Use Refresh to try again.'); })
+    }).catch(() => { if (active) setError(m.provider.discoveryFailed); })
       .finally(() => { if (active) setChecking(false); });
     return () => { active = false; };
     // Changes to connection choices cancel an older discovery, so a late result

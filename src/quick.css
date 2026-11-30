@@ -9,12 +9,12 @@
   /* The Windows notification area shows an icon only. */
   .native-windows .quick-menu-bar-providers { display: none; }
   .quick-body { display: flex; flex-direction: column; flex: 1; min-width: 0; }
-  .quick-rail { flex: 0 0 45px; padding: 14px 0 10px; display: flex; flex-direction: column; gap: 8px; border-right: 1px solid var(--panel-line); background: var(--panel-rail); }
+  .quick-rail { flex: 0 0 45px; padding: 14px 0 10px; display: flex; flex-direction: column; gap: 8px; border-inline-end: 1px solid var(--panel-line); background: var(--panel-rail); }
   .quick-rail button { position: relative; display: grid; place-items: center; width: 100%; height: 40px; color: var(--panel-muted); }
   .quick-rail button.active { color: var(--panel-accent); }
   .quick-rail > button:first-child { color: var(--panel-accent); }
   .quick-rail button.active { background: var(--panel-accent-bg); }
-  .quick-rail button.active::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 2px; background: var(--brand-color); border-radius: 2px; }
+  .quick-rail button.active::before { content: ''; position: absolute; inset-inline-start: 0; top: 10px; bottom: 10px; width: 2px; background: var(--brand-color); border-radius: 2px; }
   .quick-rail button:hover { background: var(--panel-tabs); }
   .quick-rail-providers { display: grid; gap: 4px; min-height: 0; overflow-y: auto; scrollbar-width: none; }
   .quick-rail > button { flex-shrink: 0; }
@@ -37,7 +37,7 @@
   .quick-section-label { display: flex; align-items: center; gap: 5px; margin: 0 2px 9px; }
   .quick-section-label h2, .quick-limits-label h2 { font-size: 11px; font-weight: 500; letter-spacing: .3px; }
   .quick-info-button { color: var(--panel-muted); display: grid; place-items: center; width: 22px; height: 22px; padding: 4px; border-radius: 50%; }
-  .quick-mode { margin-left: auto; padding: 3px 7px; border-radius: 5px; font-size: 9px; color: var(--panel-accent); background: var(--panel-accent-bg); }
+  .quick-mode { margin-inline-start: auto; padding: 3px 7px; border-radius: 5px; font-size: 9px; color: var(--panel-accent); background: var(--panel-accent-bg); }
   .quick-info { margin: 0 3px 12px; color: var(--panel-muted); font-size: 11px; line-height: 1.6; }
   .quick-subscription-unknown { margin: 0 0 16px; padding: 12px; border: 1px solid var(--panel-line); border-radius: 9px; }
   .quick-subscription-unknown h2 { margin: 0 0 6px; font-size: 11px; font-weight: 600; }
@@ -46,7 +46,7 @@
   .quick-subscription dl { display: grid; gap: 11px; margin: 0; }
   .quick-subscription dl > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; line-height: 1.5; }
   .quick-subscription dt { color: var(--panel-muted); }
-  .quick-subscription dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .quick-subscription dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .quick-subscription details { margin-top: 12px; font-size: 10px; color: var(--panel-muted); }
   .quick-subscription summary { cursor: pointer; }
   .quick-subscription details dl { margin-top: 12px; }
@@ -72,12 +72,23 @@
   .quick-cost-provider > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .quick-cost-provider small { color: var(--panel-muted); font-size: 9px; line-height: 1.4; white-space: normal; }
   .quick-cost-legend .provider-brand { flex-shrink: 0; }
-  .quick-cost-legend strong { flex-shrink: 0; font-weight: 500; margin-left: auto; color: var(--panel-text); font-variant-numeric: tabular-nums; }
+  .quick-cost-legend strong { flex-shrink: 0; font-weight: 500; margin-inline-start: auto; color: var(--panel-text); font-variant-numeric: tabular-nums; }
   .quick-cost-disclaimer { margin-top: 14px; }
   .quick-cost-empty { display: flex; gap: 10px; align-items: center; padding: 25px 5px; color: var(--panel-muted); line-height: 1.6; }
   .quick-cost-empty small { display: block; font-size: 10px; }
   .quick-limits-label { display: flex; justify-content: space-between; align-items: center; margin: 18px 2px 10px; }
   .quick-limits-label > span { font-size: 9px; color: var(--panel-muted); }
+  .low-allowances { margin-block-end: 8px; padding-block-end: 7px; border-block-end: 1px solid var(--panel-line); }
+  .low-allowances h2 { margin: 0 0 5px; color: var(--panel-muted); font-size: 11px; font-weight: 600; }
+  .low-allowances button { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 5px; width: 100%; padding: 6px 3px; text-align: start; border-radius: 4px; }
+  .low-allowances button:hover, .low-allowances button:focus-visible, .low-allowances summary:focus-visible { background: var(--panel-accent-bg); }
+  .allowance-account { display: grid; min-width: 0; gap: 2px; font-size: 12px; }
+  .allowance-account bdi { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .allowance-account small { font-size: 10px; line-height: 1.4; color: var(--panel-muted); overflow-wrap: anywhere; }
+  .low-allowances strong { font-size: 11px; font-variant-numeric: tabular-nums; color: var(--panel-accent); }
+  .low-allowances button > svg, .low-allowances summary { color: var(--panel-muted); }
+  .low-allowances summary { padding-block: 4px; cursor: pointer; font-size: 11px; }
+  [dir='rtl'] .low-allowances button > svg { transform: scaleX(-1); }
   .quick-providers { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; margin: 0; }
   .quick-provider { padding: 0 0 20px; border: 0; background: none; border-radius: 0; }
   .quick-provider + .quick-provider { border-top: 1px solid var(--panel-line); padding-top: 18px; }
@@ -85,12 +96,12 @@
   .quick-provider-heading h2 { font-size: 19px; font-weight: 600; letter-spacing: -.4px; }
   .quick-provider-heading h2 { flex: 1; min-width: 0; }
   .quick-provider-heading > span:last-child { min-width: 0; max-width: 52%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .quick-provider-toggle { display: flex; align-items: center; gap: 5px; min-height: 28px; max-width: 100%; color: inherit; font: inherit; text-align: left; }
+  .quick-provider-toggle { display: flex; align-items: center; gap: 5px; min-height: 28px; max-width: 100%; color: inherit; font: inherit; text-align: start; }
   .quick-provider-toggle > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .quick-provider-toggle > svg { flex-shrink: 0; transform: rotate(90deg); color: var(--panel-muted); }
   .quick-provider-toggle[aria-expanded='false'] > svg { transform: none; }
   .quick-provider-toggle:hover { color: var(--panel-accent); }
-  .quick-provider-heading > span:last-child { font-size: 11px; color: var(--panel-muted); background: transparent; border: 1px solid var(--panel-line); border-radius: 8px; padding: 3px 8px; margin-left: auto; }
+  .quick-provider-heading > span:last-child { font-size: 11px; color: var(--panel-muted); background: transparent; border: 1px solid var(--panel-line); border-radius: 8px; padding: 3px 8px; margin-inline-start: auto; }
   .quick-detail-caption { color: var(--panel-muted); font-size: 11px; }
   .quick-metrics { padding: 0; background: none; }
   .quick-metric + .quick-metric { margin-top: 18px; padding-top: 0; border: 0; }
@@ -100,27 +111,27 @@
   .quick-metric-title i.low { background: #c48827; }
   .quick-metric-title i.critical { background: #f37869; }
   .quick-metric-title > span { font-size: 9px; }
-  .quick-metric-title strong { font-size: 12px; font-weight: 500; color: var(--panel-text); margin-right: 2px; }
+  .quick-metric-title strong { font-size: 12px; font-weight: 500; color: var(--panel-text); margin-inline-end: 2px; }
   .quick-meter { height: 9px; background: var(--panel-track); border-radius: 5px; overflow: hidden; }
   .quick-meter > span { display: block; height: 100%; background: var(--panel-meter); border-radius: inherit; }
   .quick-metric-caption { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-top: 7px; line-height: 1.5; font-size: 11px; color: var(--panel-muted); }
-  .quick-metric-caption > span:last-child { color: var(--brand-text); font-size: 10px; text-align: right; }
+  .quick-metric-caption > span:last-child { color: var(--brand-text); font-size: 10px; text-align: end; }
   .quick-footer { flex-shrink: 0; display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 11px 12px; border-top: 1px solid var(--panel-line); background: var(--panel-bg); }
   .quick-footer { color: var(--panel-muted); font-size: 10px; line-height: 1.7; }
   .quick-version { display: inline-flex; align-items: center; gap: 5px; padding: 0; font: inherit; color: inherit; white-space: nowrap; }
   .quick-version:hover { color: var(--panel-text); }
   .quick-version > svg { transform: rotate(90deg); }
-  .quick-update { margin-left: auto; padding: 0; font: inherit; color: inherit; white-space: nowrap; text-align: right; font-variant-numeric: tabular-nums; }
+  .quick-update { margin-inline-start: auto; padding: 0; font: inherit; color: inherit; white-space: nowrap; text-align: end; font-variant-numeric: tabular-nums; }
   .quick-update:hover:not(:disabled) { color: var(--panel-text); }
-  .quick-options { position: absolute; bottom: 49px; left: 57px; width: 190px; padding: 5px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--panel-card); box-shadow: 0 8px 28px #00000035; z-index: 2; }
-  .quick-options button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px; border-radius: 5px; text-align: left; font-size: 12px; }
+  .quick-options { position: absolute; bottom: 49px; inset-inline-start: 57px; width: 190px; padding: 5px; border: 1px solid var(--panel-line); border-radius: 10px; background: var(--panel-card); box-shadow: 0 8px 28px #00000035; z-index: 2; }
+  .quick-options button { display: flex; align-items: center; gap: 9px; width: 100%; padding: 10px; border-radius: 5px; text-align: start; font-size: 12px; }
   .quick-options button:hover, .quick-options button:focus { color: var(--panel-accent); background: var(--panel-accent-bg); }
   .quick-options hr { margin: 4px; border: 0; border-top: 1px solid var(--panel-line); }
   .quick-empty { text-align: center; color: var(--panel-muted); padding: 30px 10px; }
   .quick-empty button { margin: 15px auto 0; display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--panel-text); }
   .quick-view button { transition: none; }
   .quick-cost-summary { display: flex; align-items: center; gap: 8px; width: 100%; border-top: 1px solid var(--panel-line); padding-top: 15px; color: var(--panel-muted); font-size: 10px; }
-  .quick-cost-summary strong { margin-left: auto; font-size: 15px; color: var(--panel-accent); font-weight: 500; }
+  .quick-cost-summary strong { margin-inline-start: auto; font-size: 15px; color: var(--panel-accent); font-weight: 500; }
   .quick-statistics { margin-top: 27px; }
   .quick-subheading { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 13px; }
   .quick-subheading h3, .quick-trend h3 { font-size: 12px; font-weight: 500; }
@@ -182,7 +193,7 @@
   .quick-header { gap: 7px; margin-bottom: 14px; }
   .quick-header > div { min-width: 0; }
   .quick-header h1 { font-size: 23px; }
-  .quick-plan { margin-left: auto; max-width: 105px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; padding: 3px 8px; border: 1px solid var(--panel-line); border-radius: 8px; }
+  .quick-plan { margin-inline-start: auto; max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; padding: 3px 8px; border: 1px solid var(--panel-line); border-radius: 8px; }
   .quick-header:has(.quick-plan) .quick-mode { display: none; }
   .quick-header:has(.quick-plan) .quick-refresh { width: 25px; height: 25px; border: 0; }
   .quick-detail { padding-bottom: 0; }
@@ -220,6 +231,8 @@
   .quick-models dl > div { font-size: 12px; }
   .quick-data-note { color: var(--panel-muted); font-size: 9px; margin-top: 12px; line-height: 1.5; }
   .quick-data-note summary, .quick-more-models summary { cursor: pointer; }
+  .quick-unpriced-models { overflow-wrap: anywhere; }
+  .quick-unpriced-models ul { margin-block: 6px; padding-inline-start: 18px; }
   .quick-data-note p { margin-top: 8px; font-size: 10px; }
   .quick-more-models { color: var(--panel-muted); font-size: 10px; margin-top: 8px; }
   .quick-more-models dl { margin-top: 10px; }
@@ -251,7 +264,7 @@
   .quick-connections-intro { margin-bottom: 14px; }
   .quick-connection-help, .profile-accounts > details, .additional-connections > details { margin: 0; border-top: 1px solid var(--panel-line); font-size: 12px; }
   .quick-connection-help > summary, .profile-accounts > details > summary, .additional-connections > details > summary { padding: 12px 0; cursor: pointer; line-height: 1.5; }
-  .profile-accounts > details > summary span { margin-left: 8px; color: var(--panel-muted); font-size: 10px; }
+  .profile-accounts > details > summary span { margin-inline-start: 8px; color: var(--panel-muted); font-size: 10px; }
   .quick-connection-help .quick-info { margin: 0 0 10px; }
   .quick-connection-descriptions { margin: 0 0 12px; font-size: 11px; line-height: 1.5; }
   .quick-connection-descriptions > div + div { margin-top: 8px; }
@@ -289,9 +302,9 @@
   .quick-view .feature-form, .quick-view .activity-tools { gap: 9px; margin: 12px 0; }
   .quick-view .feature-form label, .quick-view .activity-tools label { flex: 1 1 120px; font-size: 11px; }
   .quick-view .panel-shortcut-form label:first-child { flex: 1 1 160px; }
-  .quick-view .panel-shortcut-form label:nth-child(2) { flex: 0 1 48px; }
-  .quick-view .feature-form input:not([type='checkbox']), .quick-view select { border-color: var(--panel-line); background-color: var(--panel-card); color: var(--panel-text); font: inherit; font-size: 11px; line-height: 16px; }
-  .quick-view select:hover:not(:disabled) { border-color: var(--panel-muted); }
+  .quick-view .panel-shortcut-form label:nth-child(2) { flex: 0 0 auto; min-width: 48px; }
+  .quick-view .feature-form input:not([type='checkbox']), .quick-view .app-select { border-color: var(--panel-line); background-color: var(--panel-card); color: var(--panel-text); font: inherit; font-size: 11px; line-height: 16px; }
+  .quick-view .app-select:hover:not(:disabled) { border-color: var(--panel-muted); }
   .quick-view .feature-rows li { border-color: var(--panel-line); font-size: 11px; }
   .quick-view .button:not(.primary) { padding: 8px 11px; border-color: var(--panel-line); background: var(--panel-card); color: var(--panel-text); }
   .quick-view .button:not(.primary):hover { border-color: var(--panel-muted); background: var(--panel-accent-bg); }
@@ -368,11 +381,35 @@
 .quick-meter.is-cached > span { opacity: .65; }
 
 .diagnostic-preview { max-height: 180px; overflow: auto; margin: 10px 0; padding: 10px; border: 1px solid var(--panel-line); border-radius: 7px; color: var(--panel-muted); font-size: 10px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
-.preference-changes { padding-left: 20px; color: var(--panel-text); font-size: 12px; line-height: 1.7; }
+.preference-changes { padding-inline-start: 20px; color: var(--panel-text); font-size: 12px; line-height: 1.7; }
 
 .quick-extra-usage { margin-top: 22px; }
 .quick-extra-usage h3 { margin: 0 0 10px; color: var(--panel-text); font-size: 13px; font-weight: 500; }
 .quick-extra-usage dl { display: grid; gap: 8px; }
 .quick-extra-usage dl > div { display: flex; justify-content: space-between; gap: 12px; color: var(--panel-muted); font-size: 11px; }
-.quick-extra-usage dd { text-align: right; font-variant-numeric: tabular-nums; }
+.quick-extra-usage dd { text-align: end; font-variant-numeric: tabular-nums; }
 .quick-extra-usage p { margin-top: 10px; color: var(--panel-muted); font-size: 10px; line-height: 1.6; }
+
+/* Right-to-left (Arabic). Layout uses logical properties; these rules cover what they cannot express. */
+[dir='rtl'] .app-select { background-position: left 11px center; }
+/* Forward arrows and chevrons point the reading direction; chevrons turned to point down or up stay as they are. */
+[dir='rtl'] [data-icon='arrow'], [dir='rtl'] [data-icon='chevron'] { transform: scaleX(-1); }
+[dir='rtl'] .quick-help-link:hover:not(:disabled) > svg { transform: scaleX(-1) translateX(2px); }
+[dir='rtl'] .quick-version > svg, [dir='rtl'] .quick-provider-toggle > svg { transform: rotate(90deg); }
+[dir='rtl'] .quick-provider-toggle[aria-expanded='false'] > svg { transform: scaleX(-1); }
+[dir='rtl'] .quick-pace-marker { transform: translateX(50%); }
+
+.connection-health-values { display: grid; gap: 6px; margin-block: 10px; font-size: 11px; }
+.connection-health-values div { display: flex; justify-content: space-between; gap: 12px; }
+.connection-health-values dt { color: var(--panel-muted); }
+.connection-health-values dd { margin: 0; text-align: end; font-variant-numeric: tabular-nums; }
+
+.provider-picker-tools { display: flex; align-items: center; gap: 6px; margin-block: 8px; }
+.provider-picker-tools input { flex: 1; min-inline-size: 0; width: 100%; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: 5px; padding: 6px 8px; }
+.provider-picker-tools .app-select { max-inline-size: 46%; }
+
+.quick-provider-links:has(.connection-health) { flex-wrap: wrap; }
+.connection-health { color: var(--panel-muted); font-size: 11px; }
+.connection-health > summary { padding: 4px 7px; border: 1px solid var(--panel-line); border-radius: 6px; cursor: pointer; }
+.connection-health[open] { flex-basis: 100%; }
+.connection-health[open] > summary { width: fit-content; }

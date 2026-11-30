@@ -4,5 +4,17 @@
   <dict>
     <key>LSUIElement</key>
     <true/>
+    <!-- The panel's languages (src/i18n). Declaring them lets macOS show its own panels and alerts (save, open,
+         OK) in the same language and lets people pick MeterLuma's language per app in System Settings. -->
+    <key>CFBundleLocalizations</key>
+    <array>
+      <string>en</string>
+      <string>fr</string>
+      <string>ar</string>
+      <string>es</string>
+      <string>ja</string>
+      <string>pt-BR</string>
+      <string>de</string>
+    </array>
   </dict>
 </plist>

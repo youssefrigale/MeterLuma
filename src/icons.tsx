@@ -37,7 +37,7 @@ const selectedIcons: Partial<typeof icons> = { grid: RiLayoutGridFill, activity:
 
 export function Icon({ name, size = 18, style, selected = false }: { name: IconName; size?: number; style?: CSSProperties; selected?: boolean }) {
   const Glyph = selected && selectedIcons[name] || icons[name];
-  return <Glyph size={size} className="ui-icon" aria-hidden="true" focusable="false" style={style}/>;
+  return <Glyph size={size} className="ui-icon" data-icon={name} aria-hidden="true" focusable="false" style={style}/>;
 }
 
 export function Mark({ size = 34 }: { size?: number }) {

@@ -1,6 +1,6 @@
 [
   {
-    "id": "deepseek",
+    "id": "deepseek", "readingKind": "amount",
     "name": "DeepSeek",
     "description": "API credit balance, including USD and CNY balances.",
     "dashboard": "https://platform.deepseek.com/usage",
@@ -17,7 +17,7 @@
     "source": "api"
   },
   {
-    "id": "openrouter",
+    "id": "openrouter", "readingKind": "quota",
     "name": "OpenRouter",
     "description": "Reported key spending and account credit balance when your key permits it.",
     "dashboard": "https://openrouter.ai/activity",
@@ -38,7 +38,7 @@
     "source": "api"
   },
   {
-    "id": "elevenlabs",
+    "id": "elevenlabs", "readingKind": "quota",
     "name": "ElevenLabs",
     "description": "Monthly character allowance and reported subscription tier.",
     "dashboard": "https://elevenlabs.io/app/settings/subscription",
@@ -55,7 +55,7 @@
     "source": "api"
   },
   {
-    "id": "synthetic",
+    "id": "synthetic", "readingKind": "quota",
     "name": "Synthetic",
     "description": "Current subscription request allowance and renewal time.",
     "dashboard": "https://synthetic.new/usage",
@@ -72,7 +72,7 @@
     "source": "api"
   },
   {
-    "id": "venice",
+    "id": "venice", "readingKind": "amount",
     "name": "Venice",
     "description": "Reported USD and DIEM balances. DIEM is not treated as dollars.",
     "dashboard": "https://venice.ai/settings/api",
@@ -89,7 +89,7 @@
     "source": "api"
   },
   {
-    "id": "crofai",
+    "id": "crofai", "readingKind": "amount",
     "name": "CrofAI",
     "description": "Available requests and credits reported by the usage API.",
     "dashboard": "https://crof.ai",
@@ -106,7 +106,7 @@
     "source": "api"
   },
   {
-    "id": "nous",
+    "id": "nous", "readingKind": "quota",
     "name": "Nous Portal",
     "description": "Reported balance, monthly cap and subscription credits.",
     "dashboard": "https://portal.nousresearch.com",
@@ -127,7 +127,7 @@
     "source": "api"
   },
   {
-    "id": "pioneer",
+    "id": "pioneer", "readingKind": "quota",
     "name": "Pioneer",
     "description": "Reported billing usage and remaining free credits.",
     "dashboard": "https://agent.pioneer.ai/credits",
@@ -144,7 +144,7 @@
     "source": "api"
   },
   {
-    "id": "antigravity",
+    "id": "antigravity", "readingKind": "quota",
     "name": "Antigravity",
     "description": "Production Cloud Code quota summary using a supplied Google OAuth access token. Shared and Argon pools stay separate. No local port discovery or token renewal.",
     "dashboard": "https://antigravity.google",
@@ -162,7 +162,7 @@
     "source": "api"
   },
   {
-    "id": "gemini",
+    "id": "gemini", "readingKind": "quota",
     "name": "Gemini CLI",
     "description": "Gemini Code Assist model quotas for a supplied OAuth access token and Cloud project. No project onboarding or credential renewal.",
     "dashboard": "https://geminicli.com",
@@ -186,7 +186,7 @@
     }
   },
   {
-    "id": "copilot",
+    "id": "copilot", "readingKind": "quota",
     "name": "GitHub Copilot",
     "description": "Personal AI Credits quota when the account exposes it. Organization billing is excluded.",
     "dashboard": "https://github.com/settings/copilot/features",
@@ -207,7 +207,7 @@
     "source": "api"
   },
   {
-    "id": "windsurf",
+    "id": "windsurf", "readingKind": "quota",
     "name": "Windsurf",
     "description": "Reported daily/weekly remaining quotas and extra balance. No credential renewal.",
     "dashboard": "https://windsurf.com",
@@ -238,7 +238,7 @@
     }
   },
   {
-    "id": "devin",
+    "id": "devin", "readingKind": "quota",
     "name": "Devin",
     "description": "Reported daily/weekly remaining quotas and extra balance. No credential renewal.",
     "dashboard": "https://devin.ai",
@@ -269,7 +269,7 @@
     }
   },
   {
-    "id": "factory",
+    "id": "factory", "readingKind": "quota",
     "name": "Factory Droid",
     "description": "Default-organization Standard and Droid Core windows plus extra balance. Explicit short-lived access token; no credential renewal or encrypted login discovery.",
     "dashboard": "https://factory.ai",
@@ -290,7 +290,7 @@
     "source": "api"
   },
   {
-    "id": "factory-eu",
+    "id": "factory-eu", "readingKind": "quota",
     "name": "Factory Droid Europe",
     "description": "Default-organization Standard and Droid Core windows plus extra balance. Explicit short-lived access token; no credential renewal or encrypted login discovery. EU endpoint only.",
     "dashboard": "https://factory.ai",
@@ -311,7 +311,7 @@
     "source": "api"
   },
   {
-    "id": "grok",
+    "id": "grok", "readingKind": "quota",
     "name": "Grok",
     "description": "Grok CLI shared weekly pool. No OAuth refresh or credential writes.",
     "dashboard": "https://grok.com",
@@ -335,7 +335,7 @@
     "source": "api"
   },
   {
-    "id": "kimi",
+    "id": "kimi", "readingKind": "quota",
     "name": "Kimi Code",
     "description": "Counter-based session and weekly usage. No credential refresh.",
     "dashboard": "https://www.kimi.com/code/console",
@@ -352,7 +352,7 @@
     "source": "api"
   },
   {
-    "id": "minimax",
+    "id": "minimax", "readingKind": "quota",
     "name": "MiniMax",
     "description": "Reported session and weekly Token Plan quota percentages.",
     "dashboard": "https://platform.minimax.io/subscribe/token-plan",
@@ -369,7 +369,7 @@
     "source": "api"
   },
   {
-    "id": "minimax-cn",
+    "id": "minimax-cn", "readingKind": "quota",
     "name": "MiniMax China",
     "description": "Mainland China Token Plan quota. Uses a separate regional key.",
     "dashboard": "https://platform.minimaxi.com",
@@ -386,7 +386,7 @@
     "source": "api"
   },
   {
-    "id": "zai",
+    "id": "zai", "readingKind": "quota",
     "name": "Z.ai",
     "description": "GLM Coding Plan session, weekly and web-search quotas.",
     "dashboard": "https://z.ai/manage-apikey/coding-plan/personal/my-plan",
@@ -407,7 +407,7 @@
     "source": "api"
   },
   {
-    "id": "zai-cn",
+    "id": "zai-cn", "readingKind": "quota",
     "name": "Z.ai China (BigModel)",
     "description": "China-region GLM Coding Plan quotas. Its key is never tried against the international endpoint.",
     "dashboard": "https://open.bigmodel.cn",
@@ -428,7 +428,7 @@
     "source": "api"
   },
   {
-    "id": "ollama",
+    "id": "ollama", "readingKind": "quota",
     "name": "Ollama Cloud",
     "description": "Ollama Cloud monthly included and purchased credits, or legacy session/weekly limits. Uses your Cloud API key; local models are excluded.",
     "dashboard": "https://ollama.com",
@@ -445,7 +445,7 @@
     "source": "api"
   },
   {
-    "id": "opencode",
+    "id": "opencode", "readingKind": "quota",
     "name": "OpenCode Go / Go Plus",
     "description": "Session, weekly and monthly subscription quotas for OpenCode Go and Go Plus. Connect with your Go API key or Console OAuth access token. Zen pay-as-you-go balance and local request history are excluded.",
     "dashboard": "https://opencode.ai/console/go",
@@ -462,7 +462,7 @@
     "source": "api"
   },
   {
-    "id": "kiro",
+    "id": "kiro", "readingKind": "quota",
     "name": "Kiro",
     "description": "Saved Kiro IDE credit quota. Cached at its own timestamp for at most 15 minutes; refresh Kiro account dashboard to update it. No live request or credential refresh.",
     "dashboard": "https://kiro.dev",
@@ -474,7 +474,7 @@
     "source": "local"
   },
   {
-    "id": "qoder",
+    "id": "qoder", "readingKind": "quota",
     "name": "Qoder",
     "description": "Account quotas from the installed Qoder CLI control protocol. No prompt is sent. Qoder manages its own login; install and sign in through Qoder first.",
     "dashboard": "https://qoder.com",
@@ -486,7 +486,7 @@
     "source": "cli"
   },
   {
-    "id": "muse",
+    "id": "muse", "readingKind": "history",
     "name": "Meta Muse",
     "description": "Muse Code local session token records. Cache and reasoning fields are not added twice. Subscription quotas, billing and active account ownership are not inferred.",
     "dashboard": "https://dev.meta.ai",
@@ -498,7 +498,7 @@
     "source": "local"
   },
   {
-    "id": "commandcode",
+    "id": "commandcode", "readingKind": "quota",
     "name": "Command Code",
     "description": "Reported session/weekly caps and remaining credit-value units. No inferred monthly allowance.",
     "dashboard": "https://commandcode.ai",
@@ -519,7 +519,7 @@
     "source": "api"
   },
   {
-    "id": "zcode",
+    "id": "zcode", "readingKind": "history",
     "name": "Zcode",
     "description": "Token counts from the local Zcode SQLite databases. No account limits or network requests.",
     "dashboard": "https://zcode.z.ai",
@@ -531,7 +531,7 @@
     "source": "local"
   },
   {
-    "id": "cline",
+    "id": "cline", "readingKind": "history",
     "name": "Cline",
     "description": "Request-level local history from Cline VS Code and legacy CLI. Deleted aggregates and current SDK-only sessions are excluded; no quota or billing inference.",
     "dashboard": "https://cline.bot",
@@ -543,7 +543,7 @@
     "source": "local"
   },
   {
-    "id": "amp",
+    "id": "amp", "readingKind": "quota",
     "name": "Amp",
     "description": "Reported Agent/Orb allowance, free balance and individual credits. Renewal days are not exact reset times.",
     "dashboard": "https://ampcode.com",
@@ -566,7 +566,7 @@
     "source": "api"
   },
   {
-    "id": "zed",
+    "id": "zed", "readingKind": "quota",
     "name": "Zed",
     "description": "Personal Zed edit-prediction usage from its account API. This does not measure Agent tokens, model budgets or billing.",
     "dashboard": "https://zed.dev/account",
@@ -588,7 +588,7 @@
     }
   },
   {
-    "id": "perplexity",
+    "id": "perplexity", "readingKind": "amount",
     "name": "Perplexity",
     "description": "Experimental consumer query/research counts using a supplied account access token. No app/browser credential extraction or challenge bypass. API billing balance is excluded.",
     "dashboard": "https://www.perplexity.ai",
@@ -605,7 +605,7 @@
     "source": "api"
   },
   {
-    "id": "microsoft-copilot",
+    "id": "microsoft-copilot", "readingKind": "unavailable",
     "name": "Microsoft Copilot",
     "description": "Consumer Copilot tracking is unavailable. Microsoft 365 organization reports use different accounts and permissions; they are not a consumer quota.",
     "dashboard": "https://copilot.microsoft.com",
@@ -617,7 +617,7 @@
     "source": "api"
   },
   {
-    "id": "duckai",
+    "id": "duckai", "readingKind": "unavailable",
     "name": "Duck.ai",
     "description": "Duck.ai tracking is unavailable. Its settings show daily/weekly usage, but no authenticated quota contract has been verified.",
     "dashboard": "https://duck.ai",
@@ -629,7 +629,7 @@
     "source": "api"
   },
   {
-    "id": "vercel",
+    "id": "vercel", "readingKind": "amount",
     "name": "Vercel AI Gateway",
     "description": "Team USD credit balance and lifetime spend. No inferred percentage.",
     "dashboard": "https://vercel.com/dashboard",
@@ -646,7 +646,7 @@
     "source": "api"
   },
   {
-    "id": "fireworks",
+    "id": "fireworks", "readingKind": "amount",
     "name": "Fireworks",
     "description": "Rated billing costs for the last 30 UTC dates using a Fireworks API key and account ID. Not a credit balance or Fire Pass allowance.",
     "dashboard": "https://fireworks.ai",
@@ -667,7 +667,7 @@
     }
   },
   {
-    "id": "neuralwatt",
+    "id": "neuralwatt", "readingKind": "quota",
     "name": "Neuralwatt",
     "description": "USD credit balance and billing-period energy allowance.",
     "dashboard": "https://portal.neuralwatt.com",
@@ -684,7 +684,7 @@
     "source": "api"
   },
   {
-    "id": "alibaba",
+    "id": "alibaba", "readingKind": "quota",
     "name": "Alibaba Cloud Coding Plan",
     "description": "Coding Plan request quotas using a supplied Model Studio console access token. Inference/API keys are not console sign-ins. No token renewal or browser credential reading.",
     "dashboard": "https://modelstudio.console.alibabacloud.com/",
@@ -706,7 +706,7 @@
     "source": "api"
   },
   {
-    "id": "alibaba-cn",
+    "id": "alibaba-cn", "readingKind": "quota",
     "name": "Alibaba Coding Plan China",
     "description": "Coding Plan request quotas using a supplied Model Studio console access token. Inference/API keys are not console sign-ins. No token renewal or browser credential reading.",
     "dashboard": "https://bailian.console.aliyun.com/",
@@ -728,7 +728,7 @@
     "source": "api"
   },
   {
-    "id": "byteplus",
+    "id": "byteplus", "readingKind": "quota",
     "name": "BytePlus Coding Plan",
     "description": "Personal and bound team-seat Coding Plan quotas from the installed BytePlus Ark CLI. The CLI manages its existing sign-in. No profile changes, login flow or inference.",
     "dashboard": "https://www.byteplus.com",
@@ -740,7 +740,7 @@
     "source": "cli"
   },
   {
-    "id": "warp",
+    "id": "warp", "readingKind": "quota",
     "name": "Warp",
     "description": "Legacy Warp credit-account quota and user bonus credits. Dollar-billed accounts may not expose these fields. No dollar conversion.",
     "dashboard": "https://www.warp.dev",
@@ -766,7 +766,7 @@
     "source": "api"
   },
   {
-    "id": "jetbrains",
+    "id": "jetbrains", "readingKind": "quota",
     "name": "JetBrains AI",
     "description": "Saved AI Assistant quota from the most recently updated IDE. Cached values expire after 24 hours; separate IDE accounts are not combined.",
     "dashboard": "https://www.jetbrains.com/ai",
@@ -778,7 +778,7 @@
     "source": "local"
   },
   {
-    "id": "pi",
+    "id": "pi", "readingKind": "history",
     "name": "pi",
     "description": "Local Pi session token records, including cache warming and compaction. No account quota or billing inference.",
     "dashboard": "https://pi.dev",
@@ -790,7 +790,7 @@
     "source": "local"
   },
   {
-    "id": "xal",
+    "id": "xal", "readingKind": "history",
     "name": "Xal",
     "description": "Token counts from the local Xal usage ledger. No account limits or network requests.",
     "dashboard": "https://xal.sh",

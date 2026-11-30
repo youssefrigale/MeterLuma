@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import type { Settings } from '../model';
 import { hasProviderConsent } from '../legal';
 import { nativeLookup } from '../nativeLookup';
-import { useUsageResume } from '../useUsageResume';
+import { useUsageSchedule, type UsageJob } from '../useUsageSchedule';
 import { additionalConnections, additionalProvider, type AdditionalResult, type AdditionalSnapshot } from './model';
 
 export function snapshotFromNative(raw: unknown, id: string): AdditionalSnapshot {
@@ -23,39 +22,33 @@ function failure(reason: unknown) {
 }
 
 export function useAdditionalProviders(settings: Settings) {
-  const [results, setResults] = useState<AdditionalResult[]>([]);
-  const [request, setRequest] = useState(0);
-  const [nextRefreshAt, setNextRefreshAt] = useState<number | null>(null);
-  const lastStarted = useRef<number | null>(null); const pending = useRef(false);
-  const sources = JSON.stringify(additionalConnections(settings.additionalConnections).filter(connection => connection.enabled !== false && additionalProvider(connection.id)?.state === 'ready'));
-  const permitted = hasProviderConsent(settings);
-  useEffect(() => {
-    if (!isTauri() || settings.demo || !permitted || sources === '[]') { pending.current = false; lastStarted.current = null; setResults([]); return; }
-    let active = true;
-    pending.current = true; lastStarted.current = Date.now();
-    const connections = additionalConnections(JSON.parse(sources));
-    setResults(current => connections.map(connection => ({ ...current.find(result => result.id === connection.id), id: connection.id, label: connection.label, loading: true })));
-    void Promise.all(connections.map(connection => nativeLookup<unknown>('refresh_additional_provider', { providerId: connection.id }).then(raw => {
-        const snapshot = snapshotFromNative(raw, connection.id);
-        if (active) setResults(current => current.map(result => result.id === connection.id ? { id: connection.id, label: connection.label, snapshot } : result));
-      }).catch(reason => {
-        if (!active) return;
+  const connections = isTauri() && !settings.demo && hasProviderConsent(settings)
+    ? additionalConnections(settings.additionalConnections).filter(connection => connection.enabled !== false && !settings.pendingCredentialWrites?.some(row => row.id === `external-${connection.id}`) && additionalProvider(connection.id)?.state === 'ready')
+    : [];
+  const interval = Math.max(5, settings.refreshMinutes) * 60_000;
+  const jobs: UsageJob<AdditionalSnapshot>[] = connections.map(({ id }) => ({
+    key: id, connection: id, interval: () => interval,
+    async read(fresh) {
+      try {
+        const raw = await nativeLookup<unknown>('refresh_additional_provider', { providerId: id, forceRefresh: fresh });
+        const snapshot = snapshotFromNative(raw, id);
+        return { value: snapshot, succeededAt: snapshot.fetchedAt };
+      } catch (reason) {
         const rejected = failure(reason);
         let snapshot: AdditionalSnapshot | undefined;
-        if (rejected.snapshot) { try { snapshot = { ...snapshotFromNative(rejected.snapshot, connection.id), cached: true }; } catch { /* Invalid cached data is discarded; the request failure remains visible. */ } }
-        setResults(current => current.map(result => result.id === connection.id ? { id: connection.id, label: connection.label, error: rejected.message, retryAt: rejected.retryAt, snapshot } : result));
-      }))).then(() => { if (active) pending.current = false; });
-    return () => { active = false; };
-  }, [sources, request, settings.demo, permitted]);
-  useUsageResume({ enabled: isTauri() && !settings.demo && permitted && sources !== '[]', intervalMs: Math.max(5, settings.refreshMinutes) * 60_000, nextRefreshAt, lastStarted, pending, refresh: () => setRequest(request => request + 1) });
-  const retry = Math.min(...results.flatMap(result => !result.loading && result.retryAt && result.retryAt > (lastStarted.current ?? 0) ? [result.retryAt] : []));
-  useEffect(() => {
-    if (!isTauri() || settings.demo || !permitted || sources === '[]') { setNextRefreshAt(null); return; }
-    const interval = Math.max(5, settings.refreshMinutes) * 60_000;
-    const deadline = Date.now() + (Number.isFinite(retry) ? Math.max(1000, retry - Date.now() + 1000) : interval);
-    setNextRefreshAt(deadline);
-    const timer = window.setTimeout(() => setRequest(request => request + 1), deadline - Date.now());
-    return () => window.clearTimeout(timer);
-  }, [sources, settings.demo, settings.refreshMinutes, permitted, request, retry]);
-  return { results, nextRefreshAt, loading: results.some(result => result.loading), refresh: () => setRequest(request => request + 1) };
+        if (rejected.snapshot) {
+          try { snapshot = { ...snapshotFromNative(rejected.snapshot, id), cached: true }; }
+          catch { /* An invalid cached reading must not mask the provider error. */ }
+        }
+        return { value: snapshot, error: rejected.message, retryAt: rejected.retryAt, succeededAt: snapshot?.fetchedAt };
+      }
+    },
+  }));
+  const schedule = useUsageSchedule(jobs, interval);
+  const results: AdditionalResult[] = connections.map(({ id, label }, index) => {
+    const row = schedule.get(jobs[index]);
+    return { id, label, snapshot: row?.value, loading: !row || row.loading, error: row?.error, retryAt: row?.retryAt,
+      attemptedAt: row?.attemptedAt, lastSuccessAt: row?.lastSuccessAt, nextRefreshAt: row?.nextRefreshAt };
+  });
+  return { results, nextRefreshAt: schedule.nextRefreshAt, loading: results.some(result => result.loading), recheck: schedule.recheck, refresh: schedule.refresh, tokenChanged: schedule.invalidate };
 }

@@ -8,29 +8,46 @@ fn initialize_default(marker: &Path, enable: impl FnOnce() -> Result<(), String>
     std::fs::write(marker, b"initialized\n").map_err(|_| "The login default could not be saved.".into())
 }
 
-/// A copy opened from a mounted disk image, or from the temporary location macOS uses for unsigned
-/// downloads ("App Translocation"), goes away later, so it must not be registered to open at login.
+/// Mounted downloads, translocated apps and build products can disappear independently of the installed app.
+#[cfg(any(test, target_os = "macos"))]
 fn transient_location(executable: &Path) -> bool {
     let path = executable.to_string_lossy();
     path.starts_with("/Volumes/") || path.contains("/AppTranslocation/")
+        || path.starts_with("/private/tmp/") || path.starts_with("/tmp/")
+        || path.starts_with("/private/var/folders/") || path.starts_with("/var/folders/")
+        || path.contains("/bundle/macos/") || path.contains("/artifacts/local/")
+        || executable.components().any(|part| part.as_os_str() == "target")
 }
 
-/// Points an existing login entry at this copy when the app was moved, for example from the
-/// Downloads folder to Applications, so Start at login does not silently open nothing.
 #[cfg(target_os = "macos")]
-fn refresh_login_location(app: &tauri::AppHandle, executable: &Path) {
-    let Some(agent) = dirs::home_dir().map(|home| home.join("Library/LaunchAgents").join(format!("{}.plist", app.package_info().name))) else { return };
-    let Ok(plist) = std::fs::read_to_string(&agent) else { return };
-    if !plist.contains(&*executable.to_string_lossy()) { let _ = app.autolaunch().enable(); }
+fn needs_login_repair(existing: &Path, running: &Path) -> bool {
+    existing != running && !transient_location(running) && (transient_location(existing) || !existing.is_file())
+}
+
+#[cfg(target_os = "macos")]
+fn refresh_login_location(app: &tauri::AppHandle, executable: &Path) -> Result<(), String> {
+    let agent = dirs::home_dir().ok_or("The login settings folder is unavailable.")?
+        .join("Library/LaunchAgents").join(format!("{}.plist", app.package_info().name));
+    if !agent.try_exists().map_err(|_| "The system login setting could not be read.")? { return Ok(()); }
+    let plist = plist::Value::from_file(agent).map_err(|_| "The system login setting could not be read.")?;
+    let existing = plist.as_dictionary().and_then(|dict| dict.get("ProgramArguments"))
+        .and_then(plist::Value::as_array).and_then(|args| args.first()).and_then(plist::Value::as_string)
+        .ok_or("The system login setting could not be read.")?;
+    if needs_login_repair(Path::new(existing), executable) {
+        app.autolaunch().enable().map_err(|_| "Start at login could not be enabled. Check Settings.")?;
+    }
+    Ok(())
 }
 
 pub fn initialize(app: &tauri::AppHandle) -> Result<(), String> {
     // Development runs must not register a temporary executable to launch at login.
     if tauri::is_dev() { return Ok(()); }
+    #[cfg(target_os = "macos")]
     let executable = std::env::current_exe().and_then(|path| path.canonicalize()).map_err(|_| "The app location could not be read.")?;
+    #[cfg(target_os = "macos")]
     if transient_location(&executable) { return Ok(()); }
     #[cfg(target_os = "macos")]
-    refresh_login_location(app, &executable);
+    refresh_login_location(app, &executable)?;
     let directory = app.path().app_data_dir().map_err(|_| "The login settings folder is unavailable.")?;
     std::fs::create_dir_all(&directory).map_err(|_| "The login settings folder could not be created.")?;
     initialize_default(&directory.join("startup-default-v1"), || {
@@ -49,6 +66,19 @@ pub fn initialize(app: &tauri::AppHandle) -> Result<(), String> {
 pub async fn startup_enabled(app: tauri::AppHandle) -> Result<bool, String> {
     tauri::async_runtime::spawn_blocking(move || app.autolaunch().is_enabled().map_err(|_| "The system login setting could not be read.".into()))
         .await.map_err(|_| "The system login setting could not be checked.".to_string())?
+}
+
+#[tauri::command]
+pub async fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let startup = app.autolaunch();
+        #[cfg(target_os = "macos")]
+        if enabled && (tauri::is_dev() || transient_location(&std::env::current_exe().map_err(|_| "The app location could not be read.")?)) {
+            return Err("Open the installed app before enabling Start at login.".into());
+        }
+        if enabled { startup.enable() } else { startup.disable() }.map_err(|_| "The system login setting could not be changed. Check your system permissions.".to_string())?;
+        startup.is_enabled().map_err(|_| "The changed login setting could not be verified.".to_string())
+    }).await.map_err(|_| "The system login setting could not be changed.".to_string())?
 }
 
 #[cfg(test)]
@@ -78,6 +108,19 @@ mod tests {
         assert!(!transient_location(Path::new("/Users/someone/Applications/MeterLuma.app/Contents/MacOS/meterluma")));
     }
 
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn login_repair_preserves_existing_copies_and_ignores_checkout_launches() {
+        let installed = Path::new("/Applications/MeterLuma.app/Contents/MacOS/meterluma");
+        let built = Path::new("/Users/test/dev/target/release/bundle/macos/MeterLuma.app/Contents/MacOS/meterluma");
+        assert!(!needs_login_repair(installed, built));
+        assert!(needs_login_repair(built, installed));
+        let existing = std::env::current_dir().unwrap().join("Cargo.toml");
+        assert!(existing.is_file());
+        assert!(!needs_login_repair(&existing, installed));
+        assert!(needs_login_repair(Path::new("/missing/moved/MeterLuma"), installed));
+    }
+
     #[test]
     fn failed_login_registration_remains_retryable() {
         let directory = std::env::temp_dir().join(format!("meterluma-startup-{}-retry", std::process::id()));
@@ -89,13 +132,4 @@ mod tests {
         assert!(marker.is_file());
         std::fs::remove_dir_all(directory).unwrap();
     }
-}
-
-#[tauri::command]
-pub async fn set_startup_enabled(app: tauri::AppHandle, enabled: bool) -> Result<bool, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let startup = app.autolaunch();
-        if enabled { startup.enable() } else { startup.disable() }.map_err(|_| "The system login setting could not be changed. Check your system permissions.".to_string())?;
-        startup.is_enabled().map_err(|_| "The changed login setting could not be verified.".to_string())
-    }).await.map_err(|_| "The system login setting could not be changed.".to_string())?
 }

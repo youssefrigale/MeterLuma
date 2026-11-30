@@ -72,6 +72,7 @@ impl Failure {
 struct Cached {
     fingerprint: [u8; 32],
     until: Instant,
+    checked_at: Instant,
     snapshot: Snapshot,
 }
 impl Cached {
@@ -79,9 +80,10 @@ impl Cached {
         self.fingerprint == fingerprint
             && (0..=300_000).contains(&now.saturating_sub(self.snapshot.fetched_at))
     }
-    fn fresh(&self, fingerprint: [u8; 32]) -> bool {
+    fn fresh(&self, fingerprint: [u8; 32], fresh_after: Option<Instant>) -> bool {
         let now = chrono::Utc::now().timestamp_millis();
         self.matches(fingerprint, now)
+            && fresh_after.is_none_or(|asked| self.checked_at >= asked)
             && self.until > Instant::now()
             && self
                 .snapshot
@@ -96,9 +98,9 @@ async fn credential(id: &str) -> Result<tokens::AccountToken, String> {
         .await
         .map_err(|_| "The saved provider credential could not be read.".to_string())?
 }
-async fn save_credential(id: &str, raw: &str) -> Result<(), String> {
+async fn save_credential(id: &str, raw: &str, generation: Option<String>) -> Result<(), String> {
     let (id, raw) = (id.to_string(), raw.to_string());
-    tauri::async_runtime::spawn_blocking(move || tokens::external_save(&id, &raw))
+    tauri::async_runtime::spawn_blocking(move || tokens::external_save(&id, &raw, generation))
         .await
         .map_err(|_| "The provider credential could not be saved.".to_string())?
 }
@@ -143,7 +145,7 @@ impl AdditionalService {
             provider_list,
         })
     }
-    fn gate(&self, id: &str) -> Arc<tokio::sync::Mutex<()>> {
+    pub(super) fn gate(&self, id: &str) -> Arc<tokio::sync::Mutex<()>> {
         let mut gates = self
             .gates
             .lock()
@@ -338,7 +340,7 @@ impl AdditionalService {
             .map_err(|error| Failure::unavailable(super::transport_error(&error)))?;
         json_response(response).await
     }
-    pub async fn refresh(&self, id: &str) -> Result<Snapshot, Failure> {
+    pub async fn refresh(&self, id: &str, fresh_after: Option<Instant>) -> Result<Snapshot, Failure> {
         let spec = catalog::ready(id).map_err(Failure::unavailable)?;
         let gate = self.gate(id);
         let _turn = gate.lock().await;
@@ -350,12 +352,13 @@ impl AdditionalService {
         if let Some(cached) = self.caches.lock().ok().and_then(|cache| {
             cache
                 .get(id)
-                .filter(|cached| cached.fresh(fingerprint))
+                .filter(|cached| cached.fresh(fingerprint, fresh_after))
                 .map(|cached| cached.snapshot.clone())
         }) {
             return Ok(cached);
         }
         let spec = self.provider_list.spec(&self.client, spec).await;
+        let checked_at = Instant::now();
         let snapshot = self.fetch(&spec, &credential.access_token).await?;
         if self::credential(id)
             .await
@@ -371,6 +374,7 @@ impl AdditionalService {
                 id.into(),
                 Cached {
                     fingerprint,
+                    checked_at,
                     until: Instant::now() + Duration::from_secs(290),
                     snapshot: snapshot.clone(),
                 },
@@ -378,17 +382,21 @@ impl AdditionalService {
         }
         Ok(snapshot)
     }
-    pub async fn connect(&self, id: &str, raw: &str) -> Result<Snapshot, Failure> {
+    pub async fn connect(&self, id: &str, raw: &str, ready: super::connection_change::Ready, generation: Option<String>) -> Result<Snapshot, Failure> {
         let spec = catalog::ready(id).map_err(Failure::unavailable)?;
         let gate = self.gate(id);
         let _turn = gate.lock().await;
         if spec.source != "api" {
-            return self.local_snapshot(spec).await;
+            let snapshot = self.local_snapshot(spec).await?;
+            super::connection_change::confirm(ready, &snapshot).await.map_err(Failure::unavailable)?;
+            return Ok(snapshot);
         }
         let credential = tokens::external_credential(raw).map_err(Failure::unavailable)?;
         let spec = self.provider_list.spec(&self.client, spec).await;
+        let checked_at = Instant::now();
         let snapshot = self.fetch(&spec, &credential).await?;
-        save_credential(id, &credential)
+        super::connection_change::confirm(ready, &snapshot).await.map_err(Failure::unavailable)?;
+        save_credential(id, &credential, generation)
             .await
             .map_err(Failure::unavailable)?;
         let fingerprint = tokens::AccountToken {
@@ -401,6 +409,7 @@ impl AdditionalService {
                 id.into(),
                 Cached {
                     fingerprint,
+                    checked_at,
                     until: Instant::now() + Duration::from_secs(290),
                     snapshot: snapshot.clone(),
                 },
@@ -408,10 +417,11 @@ impl AdditionalService {
         }
         Ok(snapshot)
     }
-    pub async fn forget(&self, id: &str) -> Result<(), String> {
+    pub async fn forget(&self, id: &str, ready: super::connection_change::Ready) -> Result<(), String> {
         let spec = catalog::provider(id)?;
         let gate = self.gate(id);
         let _turn = gate.lock().await;
+        super::connection_change::confirm(ready, ()).await?;
         if spec.source == "api" {
             forget_credential(id).await?;
         }
@@ -553,25 +563,36 @@ async fn json_response(mut response: reqwest::Response) -> Result<serde_json::Va
 
 #[tauri::command]
 pub async fn refresh_additional_provider(
+    window: tauri::WebviewWindow,
     service: tauri::State<'_, AdditionalService>,
     provider_id: String,
+    force_refresh: Option<bool>,
 ) -> Result<Snapshot, Failure> {
-    service.refresh(&provider_id).await
+    let fresh_after = force_refresh.filter(|force| *force).map(|_| Instant::now());
+    let result = service.refresh(&provider_id, fresh_after).await;
+    crate::usage_wake::after_lookup(&window);
+    result
 }
 #[tauri::command]
 pub async fn connect_additional_provider(
     service: tauri::State<'_, AdditionalService>,
     provider_id: String,
+    ready: Option<tauri::ipc::JavaScriptChannelId>,
+    webview: tauri::Webview,
     token: String,
+    generation: Option<String>,
 ) -> Result<Snapshot, Failure> {
-    service.connect(&provider_id, &token).await
+    super::connection_change::validate_generation(generation.as_deref()).map_err(Failure::unavailable)?;
+    service.connect(&provider_id, &token, super::connection_change::channel(ready, webview), generation).await
 }
 #[tauri::command]
 pub async fn forget_additional_provider(
     service: tauri::State<'_, AdditionalService>,
     provider_id: String,
+    ready: Option<tauri::ipc::JavaScriptChannelId>,
+    webview: tauri::Webview,
 ) -> Result<(), String> {
-    service.forget(&provider_id).await
+    service.forget(&provider_id, super::connection_change::channel(ready, webview)).await
 }
 
 #[cfg(test)]
@@ -717,6 +738,20 @@ mod tests {
         }
     }
     #[test]
+    fn manual_refresh_only_reuses_a_lookup_started_after_the_request() {
+        let start = Instant::now();
+        let cached = Cached {
+            fingerprint: [1; 32],
+            until: start + Duration::from_secs(290),
+            checked_at: start,
+            snapshot: Snapshot::new(catalog::ready("deepseek").unwrap()),
+        };
+        assert!(cached.fresh([1; 32], None));
+        assert!(cached.fresh([1; 32], Some(start)));
+        assert!(!cached.fresh([1; 32], Some(start + Duration::from_millis(1))));
+    }
+
+    #[test]
     fn failed_refreshes_never_reuse_another_keys_data_future_snapshots_or_expired_quota_windows() {
         let service = service();
         let now = chrono::Utc::now().timestamp_millis();
@@ -739,6 +774,7 @@ mod tests {
                 "deepseek".into(),
                 Cached {
                     fingerprint: [1; 32],
+                    checked_at: Instant::now(),
                     until: Instant::now() + Duration::from_secs(60),
                     snapshot,
                 },

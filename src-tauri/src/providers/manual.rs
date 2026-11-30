@@ -8,8 +8,8 @@ fn failure(message: String) -> ProviderFailure { ProviderFailure::new(message, N
 async fn saved_token(reader: fn(ProviderId) -> Result<AccountToken,String>, id: ProviderId) -> Result<AccountToken, String> {
     tauri::async_runtime::spawn_blocking(move || reader(id)).await.map_err(|_| "The saved account token could not be read.".to_string())?
 }
-async fn save_token(id: ProviderId, token: AccountToken) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || tokens::save(id, &token)).await.map_err(|_| "The account token could not be saved.".to_string())?
+async fn save_token(id: ProviderId, token: AccountToken, generation: Option<String>) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || tokens::save(id, &token, generation)).await.map_err(|_| "The account token could not be saved.".to_string())?
 }
 async fn delete_token(id: ProviderId) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || tokens::forget(id)).await.map_err(|_| "The account token could not be removed.".to_string())?
@@ -29,10 +29,13 @@ impl ProviderService {
                 let token = token.clone();
                 let runner = self.codex_token_runner;
                 let result = tauri::async_runtime::spawn_blocking(move || runner(&token)).await
-                    .map_err(|_| "The Codex token lookup could not complete.".to_string()).and_then(|v| v)
-                    .and_then(|value| super::map::map(id, &codex::normalized(&value)));
-                let lifetime = if result.is_ok() { 290 } else { 30 };
-                (result, lifetime)
+                    .map_err(|_| codex::LookupError::from("The Codex token lookup could not complete."))
+                    .and_then(|value| value)
+                    .and_then(|value| super::map::map(id, &codex::normalized(&value)).map_err(Into::into));
+                match result {
+                    Ok(snapshot) => (Ok(snapshot), 290),
+                    Err(error) => (Err(error.message), error.retry_seconds.unwrap_or(30)),
+                }
             }
             ProviderId::Claude => (Err("Claude subscription tokens are not supported.".into()), 30),
         }
@@ -64,7 +67,7 @@ impl ProviderService {
         result.map_err(|message| self.quota_failure(message, &key, fingerprint, id))
     }
 
-    async fn connect_token(&self, id: ProviderId, token: AccountToken) -> Result<Snapshot, ProviderFailure> {
+    async fn connect_token(&self, id: ProviderId, token: AccountToken, ready: super::connection_change::Ready, generation: Option<String>) -> Result<Snapshot, ProviderFailure> {
         let key = key(id).map_err(failure)?.to_string();
         let gate = self.connection_gate(&key); let _turn = gate.lock().await;
         let fingerprint = token.fingerprint();
@@ -80,7 +83,8 @@ impl ProviderService {
             }
         };
         // Only an accepted token is saved. A failed replacement keeps the old one.
-        save_token(id, token).await.map_err(failure)?;
+        super::connection_change::confirm(ready, ()).await.map_err(failure)?;
+        save_token(id, token, generation).await.map_err(failure)?;
         if let Ok(mut store) = self.cooldowns.lock() { store.remove(&key); }
         if let Ok(mut store) = self.snapshots.lock() { store.remove(&key); store.put(key.clone(), fingerprint, snapshot.clone()); }
         self.manual.lock().await.insert(key, Cache { fingerprint, checked_at: Instant::now(), until: Instant::now() + Duration::from_secs(seconds), result: Ok(snapshot.clone()) });
@@ -95,15 +99,17 @@ pub async fn unlock_saved_connection(connection_id: String) -> Result<(), String
 }
 
 #[tauri::command]
-pub async fn connect_account_token(service: tauri::State<'_, ProviderService>, provider_id: ProviderId, token: String, account_id: Option<String>) -> Result<Snapshot, ProviderFailure> {
+pub async fn connect_account_token(service: tauri::State<'_, ProviderService>, provider_id: ProviderId, token: String, account_id: Option<String>, generation: Option<String>, ready: Option<tauri::ipc::JavaScriptChannelId>, webview: tauri::Webview) -> Result<Snapshot, ProviderFailure> {
+    super::connection_change::validate_generation(generation.as_deref()).map_err(failure)?;
     let token = AccountToken::parse(provider_id, token, account_id).map_err(failure)?;
-    service.connect_token(provider_id, token).await
+    service.connect_token(provider_id, token, super::connection_change::channel(ready, webview), generation).await
 }
 
 #[tauri::command]
-pub async fn forget_account_token(service: tauri::State<'_, ProviderService>, provider_id: ProviderId) -> Result<(), String> {
+pub async fn forget_account_token(service: tauri::State<'_, ProviderService>, provider_id: ProviderId, ready: Option<tauri::ipc::JavaScriptChannelId>, webview: tauri::Webview) -> Result<(), String> {
     let key = key(provider_id)?;
     let gate = service.connection_gate(key); let _turn = gate.lock().await;
+    super::connection_change::confirm(super::connection_change::channel(ready, webview), ()).await?;
     delete_token(provider_id).await?;
     service.manual.lock().await.remove(key);
     if let Ok(mut store) = service.snapshots.lock() { store.remove(key); }

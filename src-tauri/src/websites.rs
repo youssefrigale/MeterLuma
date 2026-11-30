@@ -31,7 +31,11 @@ fn plain_https(url: &str) -> bool {
 #[tauri::command]
 pub fn open_provider_page(provider_id: String, page: String) -> Result<(), String> {
     let url = website(&provider_id, &page).ok_or("Unknown provider page")?;
-    // Only these fixed HTTPS pages can be opened; the webview cannot pass arbitrary URLs or commands.
+    open_system_uri(url).map_err(|_| "The provider page could not be opened".to_string())
+}
+
+/// Launches only targets selected by native code. Never expose this as a webview command.
+pub(crate) fn open_system_uri(url: &'static str) -> Result<(), ()> {
     #[cfg(target_os = "windows")]
     {
         use std::ffi::c_void;
@@ -43,15 +47,15 @@ pub fn open_provider_page(provider_id: String, page: String) -> Result<(), Strin
         let file: Vec<u16> = url.encode_utf16().chain(std::iter::once(0)).collect();
         // Null-terminated UTF-16 buffers remain alive for the entire OS call.
         let result = unsafe { ShellExecuteW(std::ptr::null_mut(), operation.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), 1) };
-        if result as isize > 32 { Ok(()) } else { Err("The provider page could not be opened".into()) }
+        if result as isize > 32 { Ok(()) } else { Err(()) }
     }
     #[cfg(not(target_os = "windows"))]
     {
         let program = if cfg!(target_os = "macos") { "/usr/bin/open" } else { "xdg-open" };
         let status = std::process::Command::new(program).arg(url)
             .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
-            .status().map_err(|_| "The provider page could not be opened")?;
-        if status.success() { Ok(()) } else { Err("The provider page could not be opened".into()) }
+            .status().map_err(|_| ())?;
+        if status.success() { Ok(()) } else { Err(()) }
     }
 }
 

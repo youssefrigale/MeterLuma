@@ -1,3 +1,4 @@
+import { nativeText } from './i18n';
 import { invoke } from '@tauri-apps/api/core';
 import type { NoticeCandidate, NoticeKind } from './notificationPolicy';
 import { notificationIdentity } from './notificationIdentity';
@@ -38,6 +39,6 @@ export async function deliverUsageNotices(candidates: NoticeCandidate[], permitt
   history.receipts = [...history.receipts, ...pending.filter(notice => meters.has(notice.meter)).map(notice => ({ id: notice.id, until: notice.until }))].slice(-1000);
   history.lastQueued = now;
   localStorage.setItem(NOTIFICATION_HISTORY, JSON.stringify(history));
-  await invoke('queue_usage_notification', { notices: grouped.map(notice => ({ id: notice.id, providerId: notice.providerId, metricLabel: notice.metricLabel, kind: notice.kind })) });
+  await invoke('queue_usage_notification', { notices: grouped.map(notice => ({ id: notice.id, providerId: notice.providerId, metricLabel: nativeText(notice.metricLabel), kind: notice.kind })) });
   return true;
 }

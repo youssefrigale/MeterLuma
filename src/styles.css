@@ -11,14 +11,14 @@
 :root[data-theme='light'] { --brand-text: #786500; color-scheme: light; --bg: #f5f5f6; --sidebar: #ececef; --surface: #fafafa; --surface-raised: #e9e9ec; --border: #d8d8dd; --text: #19191c; --muted: #626269; --subtle: #626269; --accent: #202024; --accent-soft: #2020240a; --track: #dddde1; --green: #2e7d48; --mark-ink: #fff; --shadow: 0 8px 30px #00000010; --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23626269' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 360px; }
-button, select { font: inherit; }
-button, a, select { -webkit-tap-highlight-color: transparent; }
+button, .app-select { font: inherit; }
+button, a, .app-select { -webkit-tap-highlight-color: transparent; }
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .55; }
 button, a { color: inherit; }
 button { border: 0; background: none; }
 a { text-decoration: none; }
-button, a, select { transition: background .16s, color .16s, border-color .16s; }
+button, a, .app-select { transition: background .16s, color .16s, border-color .16s; }
 h1, h2, h3, p { margin: 0; }
 svg { flex-shrink: 0; }
 .ui-icon { display: inline-block; flex-shrink: 0; vertical-align: middle; }
@@ -39,10 +39,10 @@ h1 { font-size: 32px; line-height: 1.3; letter-spacing: -1.2px; font-weight: 500
 .notice.compact { margin-top: 20px; font-size: 11px; padding: 12px; }
 .notice.compact p { margin-top: 0; }
 .panel { border: 1px solid var(--border); border-radius: 10px; background: var(--surface); }
-/* WebKit draws a glossy macOS popup button that ignores padding; draw selects like the text inputs beside them. The menu stays native. */
-select { -webkit-appearance: none; appearance: none; min-width: 0; padding: 8px 30px 8px 11px; border: 1px solid var(--border); border-radius: 6px; background-color: var(--bg); background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right 11px center; background-size: 10px 6px; color: var(--text); font-size: 11px; line-height: 16px; text-overflow: ellipsis; cursor: pointer; }
-select:hover:not(:disabled) { border-color: var(--subtle); }
-select:disabled { cursor: default; opacity: .55; }
+/* The trigger and its listbox share the panel palette in both themes. */
+.app-select { -webkit-appearance: none; appearance: none; min-width: 0; padding-block: 8px; padding-inline: 11px 30px; border: 1px solid var(--border); border-radius: 6px; background-color: var(--bg); background-image: var(--select-chevron); background-repeat: no-repeat; background-position: right 11px center; background-size: 10px 6px; color: var(--text); font-size: 11px; line-height: 16px; text-overflow: ellipsis; cursor: pointer; }
+.app-select:hover:not(:disabled) { border-color: var(--subtle); }
+.app-select:disabled { cursor: default; opacity: .55; }
 .modal { border: 1px solid var(--border); padding: 25px; border-radius: 14px; background: var(--surface); color: var(--text); width: 450px; max-width: calc(100vw - 30px); box-shadow: 0 20px 70px #00000070; }
 .modal::backdrop { background: #00000070; backdrop-filter: blur(5px); }
 .modal-title { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 15px; }
@@ -57,8 +57,8 @@ select:disabled { cursor: default; opacity: .55; }
 .feature-panel p { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 10px 0; }
 .feature-form, .activity-tools { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin: 16px 0; }
 .feature-form label, .activity-tools label { display: grid; gap: 7px; font-size: 12px; min-width: 0; }
-.feature-form input:not([type='checkbox']), .feature-form select, .activity-tools select { padding: 9px; border: 1px solid var(--border); border-radius: 6px; background-color: var(--bg); color: var(--text); line-height: 16px; width: 100%; max-width: 100%; }
-.feature-form select, .activity-tools select { padding-right: 30px; }
+.feature-form input:not([type='checkbox']), .feature-form .app-select, .activity-tools .app-select { padding: 9px; border: 1px solid var(--border); border-radius: 6px; background-color: var(--bg); color: var(--text); line-height: 16px; width: 100%; max-width: 100%; }
+.feature-form .app-select, .activity-tools .app-select { padding-inline-end: 30px; }
 .feature-form .profile-directory { flex: 1 1 100%; }
 .feature-rows { list-style: none; padding: 0; margin: 0; }
 .feature-rows li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 12px; overflow-wrap: anywhere; }
@@ -69,7 +69,7 @@ select:disabled { cursor: default; opacity: .55; }
 .legal-agreement { display: flex; align-items: start; gap: 8px; font-size: 12px; line-height: 1.7; margin: 16px 0; }
 .legal-buttons { display: flex; flex-wrap: wrap; gap: 12px; }
 .quick-account-picker { display: grid; gap: 7px; font-size: 11px; margin: 12px 0; }
-.quick-account-picker select { width: 100%; max-width: 100%; }
+.quick-account-picker .app-select { width: 100%; max-width: 100%; }
 .unofficial-badge { display: inline-block; flex-shrink: 0; font-size: 9px; font-weight: 500; letter-spacing: .3px; line-height: 1.5; padding: 0 5px; border: 1px solid var(--panel-line, var(--border)); border-radius: 4px; color: var(--panel-text, var(--text)); vertical-align: 1px; }
 .unofficial-note { display: flex; align-items: baseline; gap: 7px; font-size: 11px; line-height: 1.6; color: var(--panel-muted, var(--muted)); }
 .modal-note { margin: 16px 0 0; }
@@ -102,3 +102,12 @@ select:disabled { cursor: default; opacity: .55; }
 
 /* The owner prefers no focus outlines, including the WebView's default ring. */
 *:focus, *:focus-visible { outline: none; }
+
+.app-select { text-align: start; white-space: nowrap; overflow: hidden; }
+.app-select-menu { position: fixed; z-index: 30; overflow-y: auto; overscroll-behavior: contain; padding: 3px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); box-shadow: 0 4px 16px #0004; font-size: 12px; line-height: 16px; }
+.app-select-menu [role='option'] { padding: 7px 8px; border-radius: 4px; cursor: pointer; overflow-wrap: anywhere; }
+.app-select-menu .is-active { background: var(--accent-soft); }
+.app-select-menu [aria-selected='true'] { font-weight: 650; }
+.app-select-menu [aria-disabled='true'] { opacity: .55; cursor: default; }
+
+.loading-initial-language .quick-view { visibility: hidden; }

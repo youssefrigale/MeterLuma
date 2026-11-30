@@ -1,6 +1,6 @@
 import type { Metric, Provider, Settings } from './model';
 import type { AdditionalResult } from './additional/model';
-import { additionalConnections, additionalProvider } from './additional/model';
+import { additionalConnections, supportsLiveAdditionalQuota } from './additional/model';
 import { providerConnections } from './providerConnections';
 import { alertFreshness } from './Alerts';
 import { hasClaudeUsageConsent } from './legal';
@@ -21,7 +21,7 @@ function fresh(fetchedAt: number | undefined, now: number, refreshMinutes: numbe
 export function notificationReadings(settings: Settings, core: Provider[], additional: AdditionalResult[], now: number): NotificationReading[] {
   const readings: NotificationReading[] = [];
   const chosenCore = new Set(providerConnections(settings).map(connection => JSON.stringify([connection.id, connection.key])));
-  const chosenAdditional = new Set(additionalConnections(settings.additionalConnections).filter(connection => connection.enabled !== false && additionalProvider(connection.id)?.state === 'ready').map(connection => connection.id));
+  const chosenAdditional = new Set(additionalConnections(settings.additionalConnections).filter(connection => connection.enabled !== false && supportsLiveAdditionalQuota(connection.id)).map(connection => connection.id));
   for (const provider of core) {
     if (!chosenCore.has(JSON.stringify([provider.id, provider.connectionKey ?? provider.id])) || provider.id === 'claude' && !hasClaudeUsageConsent(settings) || provider.cached || provider.historyOnly || provider.quotaState && provider.quotaState !== 'live' || !fresh(provider.fetchedAt, now, settings.refreshMinutes)) continue;
     readings.push(...provider.metrics.map(metric => ({ ...metric, providerId: provider.id, connection: provider.connectionKey ?? provider.id, fetchedAt: provider.fetchedAt! })));
@@ -61,7 +61,7 @@ export function notificationCandidates(settings: Settings, readings: Notificatio
   return readings.flatMap(reading => {
     const notices: NoticeCandidate[] = [];
     if (preferences.low && reading.usedPercent > 90 && reading.usedPercent < 100) notices.push(candidate(reading, 'low', '', now));
-    if (preferences.thresholds) for (const rule of settings.alerts.filter(rule => rule.enabled && rule.providerId === reading.providerId && reading.usedPercent >= rule.threshold)) notices.push(candidate(reading, 'threshold', `${rule.key}:${rule.threshold}`, now));
+    if (preferences.thresholds) for (const rule of settings.alerts.filter(rule => rule.enabled && rule.providerId === reading.providerId && (!rule.connection || rule.connection === reading.connection) && reading.usedPercent >= rule.threshold)) notices.push(candidate(reading, 'threshold', `${rule.key}:${rule.threshold}`, now));
     if (preferences.pace) notices.push(...paceCandidates(reading, now, episodes));
     if (preferences.resetMinutes && reading.resetAt !== null && reading.usedPercent < 100 && reading.resetAt - now <= preferences.resetMinutes * 60_000) notices.push(candidate(reading, 'reset', String(preferences.resetMinutes), now));
     return notices;

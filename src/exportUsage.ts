@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import type { Provider, UsageHistory } from './model';
 import { APP_VERSION } from './format';
-import { coverage } from './coverage';
+import { coverage, dayCost } from './coverage';
 
 export const CURSOR_HISTORY_NOTE = 'Cursor token history is not recorded locally. Only the monthly allowance is available.';
 
@@ -9,7 +9,7 @@ export const CURSOR_HISTORY_NOTE = 'Cursor token history is not recorded locally
 function exportHistory(history: UsageHistory) {
   const range = coverage(history);
   return { ...history, coverageStart: range.start, days: history.days.map(day => range.isRecorded(day.date)
-    ? { ...day, recorded: true, estimatedCostUsd: day.estimatedCostUsd ?? null, unpricedTokens: day.unpricedTokens ?? 0 }
+    ? { ...day, recorded: true, estimatedCostUsd: dayCost(day) ?? null, unpricedTokens: day.unpricedTokens ?? 0 }
     : { date: day.date, recorded: false, inputTokens: null, cachedInputTokens: null, cacheWriteTokens: null, outputTokens: null, totalTokens: null, estimatedCostUsd: null, unpricedTokens: null }) };
 }
 
@@ -47,7 +47,7 @@ export function usageCsv(providers: Provider[], demo: boolean) {
       const recorded = range.isRecorded(day.date);
       rows.push([
         demo ? 'demo' : 'live', provider.id, provider.accountLabel ?? 'Default local profile', day.date, recorded,
-        ...(recorded ? [day.inputTokens, day.cachedInputTokens, day.cacheWriteTokens, day.outputTokens, day.totalTokens, day.unpricedTokens ?? 0, day.estimatedCostUsd ?? ''] : ['', '', '', '', '', '', '']),
+        ...(recorded ? [day.inputTokens, day.cachedInputTokens, day.cacheWriteTokens, day.outputTokens, day.totalTokens, day.unpricedTokens ?? 0, dayCost(day) ?? ''] : ['', '', '', '', '', '', '']),
         provider.history.partial, 'Selected local profile on this device; not account-wide billing',
       ]);
     }

@@ -23,6 +23,13 @@ struct Document {
     content: String,
 }
 
+impl Document {
+    fn title(&self) -> &'static str {
+        let text = crate::i18n::text();
+        match self.kind { "preferences" => text.export_preferences, "diagnostics" => text.export_diagnostics, _ => text.export_usage }
+    }
+}
+
 fn write_export(path: &std::path::Path, content: &str) -> Result<(), String> {
     let parent = path.parent().ok_or("Choose a local file for the export.")?;
     let temporary = parent.join(format!(
@@ -68,9 +75,9 @@ async fn save_document(
             app.dialog()
                 .file()
                 .set_parent(&window)
-                .set_title(format!("Export MeterLuma {}", document.kind))
+                .set_title(document.title())
                 .set_file_name(&name)
-                .add_filter("MeterLuma export", &[document.format.as_str()])
+                .add_filter(crate::i18n::text().export_filter, &[document.format.as_str()])
                 .blocking_save_file()
         });
         let Some(selected) = selected else {
@@ -165,8 +172,8 @@ pub async fn open_preferences_import(
             app.dialog()
                 .file()
                 .set_parent(&window)
-                .set_title("Import MeterLuma preferences")
-                .add_filter("Preferences JSON", &["json"])
+                .set_title(crate::i18n::text().import_preferences)
+                .add_filter(crate::i18n::text().preferences_filter, &["json"])
                 .blocking_pick_file()
         });
         let Some(selected) = selected else {

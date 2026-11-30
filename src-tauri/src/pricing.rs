@@ -1,8 +1,10 @@
-// Standard global Claude API token prices, USD / million tokens, checked 2026-11-07.
+// Standard global Claude API token prices, USD / million tokens, checked 2026-11-30.
 // https://platform.claude.com/docs/en/about-claude/pricing
 // This is a current-rate token-value estimate, not subscription billing. Unknown models stay
 // unpriced and are reported as unpriced tokens. Tool fees, historical prices, account discounts,
 // Bedrock/Vertex partner pricing and the inference_geo / regional-endpoint premiums are excluded.
+
+pub const RATE_TABLE_DATE: &str = "2026-11-30";
 
 /// Maps provider and gateway id forms onto the table's ids, for example
 /// `us.anthropic.claude-sonnet-4-5-20250929-v1:0`, `anthropic.claude-opus-5-5`, `claude-opus-4-5@20251101`,
@@ -24,32 +26,34 @@ pub fn claude_value(model: &str, input: u64, output: u64, reads: u64, writes: u6
         "claude-opus-5-5" => (4.0, 20.0, 0.20),
         "claude-opus-5" | "claude-opus-4-8" | "claude-opus-4-7" | "claude-opus-4-6" | "claude-opus-4-5" => (5.0, 25.0, 0.50),
         "claude-opus-4-1" | "claude-opus-4" => (15.0, 75.0, 1.50),
-        "claude-sonnet-5-5" => (2.0, 10.0, 0.20),
+        "claude-sonnet-5-5" => (2.0, 10.0, 0.10),
         "claude-sonnet-5" => (2.0, 10.0, 0.20),
         "claude-sonnet-4-6" | "claude-sonnet-4-5" | "claude-sonnet-4" => (3.0, 15.0, 0.30),
         "claude-haiku-5-5" if input > 100_000 => (0.50, 2.50, 0.05),
         "claude-haiku-5-5" => (0.10, 0.50, 0.01),
         "claude-haiku-4-5" => (1.0, 5.0, 0.10),
         "claude-3-5-haiku" => (0.80, 4.0, 0.08),
+        "claude-fable-5-2" | "claude-mythos-5-2" => (8.0, 40.0, 0.20),
         "claude-fable-5-1" | "claude-mythos-5-1" => (10.0, 50.0, 0.25),
         "claude-fable-5" | "claude-mythos-5" => (10.0, 50.0, 1.0),
         _ => return None,
     };
     // Fast mode (usage.speed "fast") doubles every rate on the models that offer it; cache multipliers stack on top.
-    let speed = match (fast, model.as_str()) { (false, _) => 1.0, (true, "claude-opus-5-5" | "claude-opus-5" | "claude-opus-4-8") => 2.0, _ => return None };
+    let speed = match (fast, model.as_str()) { (false, _) => 1.0, (true, "claude-fable-5-2" | "claude-mythos-5-2" | "claude-opus-5-5" | "claude-opus-5" | "claude-opus-4-8") => 2.0, _ => return None };
     let uncached = input.checked_sub(reads.checked_add(writes)?)?;
     let short_writes = writes.checked_sub(hour_writes)?;
     Some((uncached as f64 * base + output as f64 * out + reads as f64 * hit + short_writes as f64 * base * 1.25 + hour_writes as f64 * base * 2.0) * speed / 1_000_000.0)
 }
 
-// OpenAI Standard API rates, checked 2026-10-26: https://developers.openai.com/api/docs/pricing
+// OpenAI Standard API rates, updated 2026-11-30: https://developers.openai.com/api/docs/pricing
 // Codex logs include cache hits in input and reasoning in output. Neither is counted twice.
 // This values recorded tokens at Standard rates; subscription credits, speed tiers and cache-write fees are excluded.
 pub fn codex_value(model: &str, input: u64, output: u64, reads: u64) -> Option<f64> {
     let model = model.trim().to_ascii_lowercase();
     let (base, out, hit, long_context) = match openai_model(&model) {
+        "gpt-6.2-astra" => (8.0, 40.0, 0.40, true),
         "gpt-6-astra" => (10.0, 50.0, 1.0, true),
-        "gpt-6.1-sol" => (2.0, 10.0, 0.10, true),
+        "gpt-6.2-sol" | "gpt-6.1-sol" => (2.0, 10.0, 0.10, true),
         "gpt-6.1-terra" => (1.0, 5.0, 0.05, true),
         "gpt-6-sol" => (2.0, 10.0, 0.20, true),
         "gpt-6-luna" => (0.10, 0.50, 0.01, true),
@@ -98,6 +102,8 @@ mod tests {
             assert!((codex_value("gpt-6.1-sol", input, 1_000, input).unwrap() - expected).abs() < 0.00000001);
         }
         assert!((codex_value("gpt-6-astra", 300_000, 10_000, 100_000).unwrap() - 4.95).abs() < 0.000001);
+        assert!((codex_value("gpt-6.2-astra", 300_000, 10_000, 100_000).unwrap() - 3.88).abs() < 0.000001);
+        assert_eq!(codex_value("gpt-6.2-sol", 300_000, 10_000, 100_000), Some(0.97));
     }
     #[test]
     fn values_cache_categories_once_and_supports_dated_ids() {
@@ -112,7 +118,7 @@ mod tests {
         assert!((claude_value("claude-haiku-5-5", 100_000, 0, 0, 0, 0, false).unwrap() - 0.01).abs() < 0.000001);
         assert!((claude_value("claude-haiku-5-5", 100_001, 0, 0, 0, 0, false).unwrap() - 0.0500005).abs() < 0.000001);
         assert!((claude_value("claude-opus-5-5", 1_000_000, 0, 1_000_000, 0, 0, false).unwrap() - 0.2).abs() < 0.000001);
-        assert!((claude_value("claude-sonnet-5-5", 1_000_000, 0, 1_000_000, 0, 0, false).unwrap() - 0.2).abs() < 0.000001);
+        assert_eq!(claude_value("claude-sonnet-5-5", 1_000_000, 0, 1_000_000, 0, 0, false), Some(0.1));
     }
     #[test]
     fn bedrock_vertex_and_gateway_ids_price_like_first_party_ids() {
@@ -135,7 +141,11 @@ mod tests {
         }
     }
     #[test]
-    fn fast_mode_doubles_supported_opus_rates_only() {
+    fn fast_mode_doubles_supported_model_rates_only() {
+        for model in ["claude-fable-5-2", "claude-mythos-5-2"] {
+            assert_eq!(claude_value(model, 4_000_000, 1_000_000, 1_000_000, 2_000_000, 1_000_000, false), Some(74.2));
+            assert_eq!(claude_value(model, 4_000_000, 1_000_000, 1_000_000, 2_000_000, 1_000_000, true), Some(148.4));
+        }
         assert!((claude_value("claude-opus-5-5", 1_000_000, 1_000_000, 0, 0, 0, true).unwrap() - 48.0).abs() < 0.000001);
         assert!((claude_value("claude-opus-4-8", 0, 1_000_000, 0, 0, 0, true).unwrap() - 50.0).abs() < 0.000001);
         assert_eq!(claude_value("claude-sonnet-5-5", 1, 1, 0, 0, 0, true), None);

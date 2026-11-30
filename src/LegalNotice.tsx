@@ -6,6 +6,7 @@ import type { Settings } from './model';
 import licenseText from '../LICENSE?raw';
 import privacyText from '../PRIVACY.md?raw';
 import noticesUrl from '../THIRD_PARTY_NOTICES.txt?url';
+import { m } from './i18n';
 
 // The notices file is several megabytes; render it in pages so the panel stays responsive.
 export const NOTICE_PAGE = 200_000;
@@ -18,7 +19,7 @@ export function noticePages(text: string, size = NOTICE_PAGE) {
   }
   return pages;
 }
-const kilobytes = (value: number) => `${Math.ceil(value / 1000).toLocaleString()} KB`;
+const kilobytes = (value: number) => m.connections.legal.kilobytes(Math.ceil(value / 1000));
 
 function Notices() {
   const [text, setText] = useState<string | null>(null);
@@ -31,27 +32,27 @@ function Notices() {
     if (!event.currentTarget.open || text !== null) return;
     setFailed(false);
     void fetch(noticesUrl).then(response => { if (!response.ok) throw new Error(); return response.text(); }).then(setText).catch(() => setFailed(true));
-  }}><summary>Third-party licenses and source links</summary>
-    {failed ? <pre>Notices could not be loaded. See THIRD_PARTY_NOTICES.txt supplied with the application.</pre> : text === null ? <pre>Loading notices…</pre> : <>
-      <div className="notices-viewer" role="region" tabIndex={0} aria-label="Third-party notices">{visible.map((page, index) => <pre key={index}>{page}</pre>)}</div>
-      <div className="notices-more"><span role="status">Showing {kilobytes(loaded)} of {kilobytes(text.length)}</span>{shown < pages.length && <button className="button" onClick={() => setShown(value => value + 1)}>Show more</button>}</div>
+  }}><summary>{m.connections.legal.notices}</summary>
+    {failed ? <pre>{m.connections.legal.noticesFailed}</pre> : text === null ? <pre>{m.connections.legal.loadingNotices}</pre> : <>
+      <div className="notices-viewer" role="region" tabIndex={0} aria-label={m.connections.legal.noticesLabel}>{visible.map((page, index) => <pre key={index}>{page}</pre>)}</div>
+      <div className="notices-more"><span role="status">{m.connections.legal.showing(kilobytes(loaded), kilobytes(text.length))}</span>{shown < pages.length && <button className="button" onClick={() => setShown(value => value + 1)}>{m.connections.legal.showMore}</button>}</div>
     </>}
   </details>;
 }
 
 export function LegalMaterials() {
-  return <><details className="license-details"><summary>Read the full license</summary><pre>{licenseText}</pre></details><details className="license-details"><summary>Privacy and local data</summary><pre>{privacyText}</pre></details><Notices/></>;
+  return <><details className="license-details"><summary>{m.connections.legal.fullLicense}</summary><pre>{licenseText}</pre></details><details className="license-details"><summary>{m.connections.legal.privacy}</summary><pre>{privacyText}</pre></details><Notices/></>;
 }
 
 export function LicenseGate({ settings, update }: { settings: Settings; update: (value: Partial<Settings>) => void }) {
   const [agreed, setAgreed] = useState(false);
   const [error, setError] = useState('');
   if (!isTauri() || hasProviderConsent(settings)) return null;
-  return <Modal title="Before you connect" onClose={() => {}} dismissible={false}>
-    <p className="modal-intro">MeterLuma is free for personal, noncommercial use only. Selling and redistribution are prohibited. After you continue, MeterLuma automatically finds local Claude Code history and existing Codex and Cursor connections. Read the license and privacy information first.</p>
+  return <Modal title={m.connections.legal.title} onClose={() => {}} dismissible={false}>
+    <p className="modal-intro">{m.connections.legal.intro}</p>
     <LegalMaterials/>
-    <label className="legal-agreement"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)}/>I agree to the personal-use license and have read the privacy information.</label>
-    <div className="legal-buttons"><button className="button primary" disabled={!agreed} onClick={() => update({ legalVersion: LEGAL_VERSION })}>Agree and continue</button><button className="button" onClick={() => void invoke('quit_app').catch(() => setError('Quit MeterLuma using the tray menu.'))}>Quit</button></div>
+    <label className="legal-agreement"><input type="checkbox" checked={agreed} onChange={event => setAgreed(event.target.checked)}/>{m.connections.legal.agreement}</label>
+    <div className="legal-buttons"><button className="button primary" disabled={!agreed} onClick={() => update({ legalVersion: LEGAL_VERSION })}>{m.connections.legal.agree}</button><button className="button" onClick={() => void invoke('quit_app').catch(() => setError(m.connections.legal.quitFailed))}>{m.connections.legal.quit}</button></div>
     {error && <p role="status">{error}</p>}
   </Modal>;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ButtonHTMLAttributes } from 'react';
 import { moveProvider } from './providerOrder';
+import { m } from './i18n';
 
 type Drag = { id: string; target: string; x: number; y: number; pointerId: number; startX: number; startY: number; moved: boolean };
 
@@ -21,8 +22,8 @@ export function useProviderReorder(ids: readonly string[], save: (ids: string[])
   function commit(source: string, target: string, label: string) {
     if (source === target) return;
     const next = moveProvider(ids, source, target);
-    if (save(next)) setAnnouncement(`${label} moved to position ${next.indexOf(source) + 1} of ${next.length}.`);
-    else setAnnouncement('The provider order could not be saved.');
+    if (save(next)) setAnnouncement(m.settings.reorder.moved(label, next.indexOf(source) + 1, next.length));
+    else setAnnouncement(m.settings.reorder.failed);
   }
   useEffect(() => {
     if (!active) return;
@@ -45,7 +46,7 @@ export function useProviderReorder(ids: readonly string[], save: (ids: string[])
   }, []);
   function handleProps(id: string, label: string): ButtonHTMLAttributes<HTMLButtonElement> {
     return {
-      type: 'button', 'aria-label': `Reorder ${label}`, 'aria-keyshortcuts': 'ArrowUp ArrowDown', title: 'Drag to reorder, or focus and use Up / Down arrow keys',
+      type: 'button', 'aria-label': m.settings.reorder.handle(label), 'aria-keyshortcuts': 'ArrowUp ArrowDown', title: m.settings.reorder.hint,
       onPointerDown: event => { if (event.button !== 0) return; event.preventDefault(); event.currentTarget.focus(); event.currentTarget.setPointerCapture(event.pointerId); drag.current = { id, target: id, x: event.clientX, y: event.clientY, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY, moved: false }; setActive({ id, target: id }); },
       onPointerMove: event => { if (drag.current?.pointerId !== event.pointerId) return; drag.current.x = event.clientX; drag.current.y = event.clientY; drag.current.moved ||= Math.hypot(event.clientX - drag.current.startX, event.clientY - drag.current.startY) >= 4; track(); },
       onPointerUp: event => { if (drag.current?.pointerId !== event.pointerId) return; const target = drag.current.moved ? targetAt(event.clientX, event.clientY) : undefined; cancel(); if (target) commit(id, target, label); },

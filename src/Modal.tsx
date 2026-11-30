@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Icon } from './icons';
+import { m } from './i18n';
 
 export function Modal({ title, children, onClose, dismissible = true }: { title: string; children: React.ReactNode; onClose: () => void; dismissible?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -25,7 +26,7 @@ export function Modal({ title, children, onClose, dismissible = true }: { title:
     }}
     onPointerDown={event => { pressedBackdrop.current = event.target === ref.current && outside(event); }}
     onClick={event => { const backdrop = pressedBackdrop.current && event.target === ref.current && outside(event); pressedBackdrop.current = false; if (dismissible && backdrop) onClose(); }}>
-    <div className="modal-title"><h2 id={titleId}>{title}</h2>{dismissible && <button className="icon-button" onClick={onClose} aria-label="Close dialog"><Icon name="close"/></button>}</div>
+    <div className="modal-title"><h2 id={titleId}>{title}</h2>{dismissible && <button className="icon-button" onClick={onClose} aria-label={m.connections.closeDialog}><Icon name="close"/></button>}</div>
     {children}
   </dialog>;
 }

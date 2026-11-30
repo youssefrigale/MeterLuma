@@ -1,17 +1,19 @@
+import { connectionLabel } from './providerConnections';
 import type { LiveResult } from './useLiveProviders';
-import { costRangeCoverage, estimatedValue, type CostRange } from './coverage';
+import { costRangeCoverage, type CostRange } from './coverage';
 import { providerNames, short } from './format';
+import { m } from './i18n';
 
 export function costRow(connection: LiveResult, range: CostRange) {
   const history = connection.provider?.history;
-  const estimate = estimatedValue(history, range);
   const recorded = history?.available ? costRangeCoverage(history, range) : undefined;
-  const tokens = recorded && recorded.recorded.length > 0 ? `${short(recorded.total)} recorded tokens` : undefined;
+  const cost = recorded?.cost ?? null;
+  const tokens = recorded && recorded.recorded.length > 0 ? m.panel.costs.recordedTokens(short(recorded.total)) : undefined;
   return {
     id: connection.id, key: connection.key,
-    name: `${providerNames[connection.id]}${connection.label ? ` · ${connection.label}` : ''}`,
-    cost: estimate?.cost ?? null, unpriced: estimate?.unpriced ?? 0, label: estimate?.label ?? '',
-    status: estimate ? 'Priced' : tokens ? 'Not priced' : connection.historyLoading ? 'Reading…' : 'Unavailable',
-    note: estimate ? undefined : tokens ?? (connection.historyLoading ? 'Reading recorded usage…' : connection.error?.includes('history could not be read') ? 'Recorded local history could not be read. Try refreshing.' : 'No recorded token history for this period.'),
+    name: `${providerNames[connection.id]}${connection.label ? ` · ${connectionLabel(connection.label)}` : ''}`,
+    cost, rateTableDate: history?.rateTableDate, unpriced: recorded?.unpriced ?? 0, unpricedModels: recorded?.unpricedModels ?? [], label: recorded?.recorded.length ? recorded.label : '', shorter: recorded?.shorter === true,
+    status: cost !== null ? m.panel.costs.priced : tokens ? m.panel.costs.notPriced : connection.historyLoading ? m.common.reading : m.common.unavailable,
+    note: cost !== null ? undefined : tokens ?? (connection.historyLoading ? m.panel.costs.readingUsage : connection.error?.includes('history could not be read') ? m.panel.costs.historyUnreadable : m.panel.costs.noHistory),
   };
 }

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { LEGAL, SETTINGS_KEY, history, nativeBridge, nativeCalls } from './fixtures';
+import { LEGAL, SETTINGS_KEY, history, nativeBridge, nativeCalls, releaseNative } from './fixtures';
 
 test.use({ viewport: { width: 360, height: 440 }, userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_0) AppleWebKit/605.1.15 Version/17.0 Safari/605.1.15' });
 
@@ -96,11 +96,29 @@ const menuBarSetup = (settings: Record<string, unknown> = {}) => ({
     cursor: { metrics: [{ label: 'Monthly', usedPercent: 80, resetIn: 86_400_000 }] },
   },
   additional: {
-    deepseek: { amounts: [{ label: 'Balance', value: 8.76, currency: 'CNY', unit: '' }] },
-    opencode: { metrics: [{ label: 'Monthly', usedPercent: 40, resetAt: null }] },
+    deepseek: { name: 'DeepSeek', amounts: [{ label: 'Balance', value: 8.76, currency: 'CNY', unit: '' }] },
+    opencode: { name: 'OpenCode', metrics: [{ label: 'Monthly', usedPercent: 40, resetAt: null }] },
   },
 });
 const lastTrayCall = async (page: import('@playwright/test').Page) => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args;
+
+test('Mac menu bar shows the pending provider and its first reading with the panel hidden', async ({ page }) => {
+  await nativeBridge(page, {
+    settings: { legalVersion: LEGAL, liveProviders: ['claude', 'codex'] },
+    holdShortcut: true,
+    histories: { claude: history(), codex: history() },
+    quotas: { codex: { metrics: [{ label: 'Session', usedPercent: 42, resetIn: 3_600_000 }] } },
+  });
+  await page.addInitScript(() => Object.defineProperty(document, 'visibilityState', { value: 'hidden' }));
+  await page.goto('/');
+  await expect.poll(() => lastTrayCall(page)).toMatchObject({
+    summary: 'Reading usage…', status: { provider: 'codex', value: '…' },
+  });
+  await releaseNative(page);
+  await expect.poll(() => lastTrayCall(page)).toMatchObject({
+    status: { provider: 'codex', remaining: 58, cached: false },
+  });
+});
 
 test('Mac menu bar can show several providers side by side in sidebar order', async ({ page }) => {
   await nativeBridge(page, menuBarSetup());
@@ -147,5 +165,5 @@ test('Mac menu-bar providers follow the chosen weekly window and keep cached rea
     { provider: 'deepseek', value: 'CNY 8.76', cached: false, demo: false, warning: false },
     { provider: 'opencode', remaining: 60, cached: false, demo: false, warning: false },
   ]);
-  expect((await lastTrayCall(page))?.summary).toContain('Codex Weekly 35% left (cached)');
+  expect((await lastTrayCall(page))?.summary).toMatch(/^Codex Weekly 35% left \(cached\) · Cursor Monthly 90% left · DeepSeek · Balance: CNY 8.76 · OpenCode · Monthly 60% left · Codex: usage lookup failed/);
 });

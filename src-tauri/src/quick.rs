@@ -18,12 +18,16 @@ fn ignores_tray_click(blurred: Option<Instant>, now: Instant) -> bool {
 }
 
 pub fn create(app: &tauri::App) -> tauri::Result<()> {
-    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
-    let window = WebviewWindowBuilder::new(app, "quick", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "quick", WebviewUrl::App("index.html".into()))
         .title("MeterLuma")
         .inner_size(360.0, DEFAULT_PANEL_HEIGHT)
         .decorations(false).resizable(false).visible(false).focused(false)
-        .always_on_top(true).skip_taskbar(true).visible_on_all_workspaces(true).build()?;
+        .always_on_top(true).skip_taskbar(true).visible_on_all_workspaces(true);
+    // This hidden webview also runs the menu-bar provider lookups and their retry timers.
+    #[cfg(target_os = "macos")]
+    let builder = builder.background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);
+    #[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+    let window = builder.build()?;
     #[cfg(target_os = "macos")]
     configure_macos_panel(&window)?;
     Ok(())

@@ -43,10 +43,13 @@ for (const permission of ['denied', 'unsupported', 'unavailable'] as const) test
   const enabled = page.getByRole('checkbox', { name: 'Send usage notifications', exact: true });
   if (permission === 'denied') {
     await expect(enabled).toBeEnabled(); await enabled.click();
-    await expect(page.getByText('Notifications are not allowed. Enable MeterLuma in macOS notification settings, then check again.')).toBeVisible();
+    await expect(page.getByText('Notifications are not allowed. Enable MeterLuma in system notification settings, then check again.')).toBeVisible();
     await page.getByRole('button', { name: 'Open System Settings', exact: true }).click();
     expect(await countCalls(page, 'open_notification_settings')).toBe(1);
-  } else await expect(enabled).toBeDisabled();
+  } else {
+    await expect(enabled).toBeDisabled();
+    await expect(page.getByRole('region', { name: 'Desktop notifications' })).toContainText('System notification settings are unavailable.');
+  }
   await expect(enabled).not.toBeChecked(); expect(await countCalls(page, 'queue_usage_notification')).toBe(0);
 });
 
@@ -218,4 +221,28 @@ test('a paused, disconnected or token-suppressed connection cannot notify from i
     ];
   });
   expect(results).toEqual([1, 0, 0, 0, 0, 1]);
+});
+
+test('an unsuccessful notification toggle stays checked and its recovery message follows the interface language', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], notifications: { ...preferences, enabled: true } }, notificationPermission: 'authorized' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const toggle = page.getByRole('checkbox', { name: 'Send usage notifications', exact: true });
+  await expect(toggle).toBeEnabled();
+  await page.evaluate(key => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(name, value) {
+      if (name === key) { Storage.prototype.setItem = write; throw new Error('Fixture storage failure'); }
+      write.call(this, name, value);
+    };
+  }, SETTINGS_KEY);
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText('Notification preferences could not be saved. Try again.')).toBeVisible();
+  await page.locator('.quick-language').getByRole('combobox').click();
+  await page.getByRole('option', { name: 'Français', exact: true }).click();
+  const { fr } = await import('../src/i18n/fr');
+  await expect(page.getByText(fr.settings.notifications.notSaved)).toBeVisible();
+  await page.getByRole('checkbox', { name: fr.settings.notifications.toggle }).click();
+  await expect(page.getByRole('checkbox', { name: fr.settings.notifications.toggle })).not.toBeChecked();
 });

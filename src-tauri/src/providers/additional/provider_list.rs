@@ -465,6 +465,21 @@ mod tests {
     }
 
     #[test]
+    fn signed_list_passes_publisher_checks() {
+        let (list, signature) = match (
+            std::env::var_os("METERLUMA_VERIFY_PROVIDER_LIST"),
+            std::env::var_os("METERLUMA_VERIFY_PROVIDER_SIG"),
+        ) {
+            (Some(list), Some(signature)) => (std::fs::read(list).unwrap(), std::fs::read_to_string(signature).unwrap()),
+            (None, None) => (BUNDLED_LIST.to_vec(), include_str!("../../../../src/additional/provider-list.json.sig").to_string()),
+            _ => panic!("Supply both the list and its signature"),
+        };
+        assert!(list.len() <= MAX_LIST_BYTES && signature.len() <= MAX_SIGNATURE_BYTES);
+        assert!(accept(&list, &signature, PUBLIC_KEY).is_ok(), "Signature or list verification failed");
+        assert_eq!(overlay(&list).unwrap().1, 0, "Every published entry must be supported");
+    }
+
+    #[test]
     fn the_published_list_source_passes_every_rule() {
         let (overlay, rejected) = overlay(BUNDLED_LIST).unwrap();
         assert!(overlay.version >= 1);

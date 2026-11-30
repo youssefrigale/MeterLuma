@@ -63,5 +63,5 @@ for (const cached of [false, true]) test(`Claude ${cached ? 'cached limits stay 
   await expect(page.getByText('recorded-model', { exact: true })).toBeVisible();
   await expect(page.locator('.quick-reconnect').first()).toContainText(cached ? 'Cached quotas' : 'Renew your Claude sign-in');
   if (cached) await expect(page.getByRole('progressbar', { name: 'Cached Claude Session remaining', exact: true })).toHaveAttribute('aria-valuenow', '82');
-  else await expect(page.getByText('Unavailable', { exact: true })).toHaveCount(2);
+  else await expect(page.getByRole('group', { name: 'Live quotas unavailable' }).getByText('Unavailable', { exact: true })).toHaveCount(2);
 });

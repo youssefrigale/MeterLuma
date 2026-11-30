@@ -45,7 +45,12 @@ impl AccountToken {
 }
 
 #[derive(Deserialize, Serialize)]
-struct StoredToken { provider: String, credential: AccountToken }
+struct StoredToken {
+    provider: String,
+    credential: AccountToken,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    generation: Option<String>,
+}
 
 fn name(id: ProviderId) -> Result<&'static str, String> {
     match id { ProviderId::Codex => Ok("codex"), ProviderId::Cursor => Ok("cursor"), ProviderId::Claude => Err("Claude subscription tokens are not supported.".into()) }
@@ -83,9 +88,9 @@ pub(super) fn external_load(id: &str) -> Result<AccountToken, String> {
     Ok(AccountToken { access_token: external_credential(&stored.credential.access_token)?, account_id: None })
 }
 
-pub(super) fn external_save(id: &str, raw: &str) -> Result<(), String> {
+pub(super) fn external_save(id: &str, raw: &str, generation: Option<String>) -> Result<(), String> {
     let name = external_name(id)?;
-    let bytes = serde_json::to_vec(&StoredToken { provider: name.clone(), credential: AccountToken { access_token: external_credential(raw)?, account_id: None } }).map_err(|_| "Provider credential could not be secured.")?;
+    let bytes = serde_json::to_vec(&StoredToken { provider: name.clone(), generation, credential: AccountToken { access_token: external_credential(raw)?, account_id: None } }).map_err(|_| "Provider credential could not be secured.")?;
     #[cfg(target_os = "macos")]
     { macos::write(&name, &bytes) }
     #[cfg(not(target_os = "macos"))]
@@ -112,6 +117,26 @@ fn saved_connection_name(connection_id: &str) -> Result<String, String> {
     }
 }
 
+pub(super) fn saved_generation_matches(connection_id: &str, generation: &str) -> Result<bool, String> {
+    let account = saved_connection_name(connection_id)?;
+    #[cfg(target_os = "macos")]
+    let candidate = macos::read(&account);
+    #[cfg(not(target_os = "macos"))]
+    let candidate = read_file(&named_path(&account)?);
+    let bytes = match candidate {
+        Ok(bytes) => bytes,
+        Err(message) if matches!(message.as_str(), "No saved token. Add a connection in Connections." | "No saved account token. Add one in Connections.") => return Ok(false),
+        Err(message) => return Err(message),
+    };
+    stored_generation_matches(&bytes, &account, generation)
+}
+
+fn stored_generation_matches(bytes: &[u8], account: &str, generation: &str) -> Result<bool, String> {
+    let stored: StoredToken = serde_json::from_slice(bytes).map_err(|_| "Saved token could not be opened. Replace it in Connections.")?;
+    if stored.provider != account { return Err("Saved credential belongs to another provider.".into()); }
+    Ok(stored.generation.as_deref() == Some(generation))
+}
+
 pub(super) fn unlock_saved_connection(connection_id: &str) -> Result<(), String> {
     let account = saved_connection_name(connection_id)?;
     #[cfg(target_os = "macos")]
@@ -134,8 +159,8 @@ fn decode(id: ProviderId, bytes: &[u8]) -> Result<AccountToken, String> {
     AccountToken::parse(id, stored.credential.access_token, stored.credential.account_id)
 }
 
-pub fn save(id: ProviderId, token: &AccountToken) -> Result<(), String> {
-    let bytes = serde_json::to_vec(&StoredToken { provider: name(id)?.into(), credential: token.clone() }).map_err(|_| "Account token could not be secured.")?;
+pub fn save(id: ProviderId, token: &AccountToken, generation: Option<String>) -> Result<(), String> {
+    let bytes = serde_json::to_vec(&StoredToken { provider: name(id)?.into(), generation, credential: token.clone() }).map_err(|_| "Account token could not be secured.")?;
     #[cfg(target_os = "macos")]
     { macos::write(name(id)?, &bytes) }
     #[cfg(not(target_os = "macos"))]
@@ -152,7 +177,7 @@ pub fn forget(id: ProviderId) -> Result<(), String> {
 #[cfg(not(target_os = "macos"))]
 fn read_file(path: &Path) -> Result<Vec<u8>, String> {
     let mut data = Vec::new();
-    std::fs::File::open(path).map_err(|_| "No saved account token. Add one in Connections.")?.take(65_537).read_to_end(&mut data).map_err(|_| "Saved token could not be read.")?;
+    std::fs::File::open(path).map_err(|error| if error.kind() == std::io::ErrorKind::NotFound { "No saved account token. Add one in Connections." } else { "Saved token could not be read." })?.take(65_537).read_to_end(&mut data).map_err(|_| "Saved token could not be read.")?;
     if data.len() > 65_536 { return Err("Saved token is invalid. Replace it in Connections.".into()); }
     unprotect(&data)
 }
@@ -167,9 +192,10 @@ fn write_file(target: &Path, bytes: &[u8]) -> Result<(), String> {
     }
     Ok(())
 }
-#[cfg(not(target_os = "macos"))]
-fn forget_file(target: &Path) -> Result<(), String> {
-    for path in [target.to_path_buf(), target.with_extension("tmp")] {
+#[cfg(any(not(target_os = "macos"), test))]
+fn forget_file(target: &std::path::Path) -> Result<(), String> {
+    // A stale temporary file may be locked. Preserve the selected credential if cleanup fails.
+    for path in [target.with_extension("tmp"), target.to_path_buf()] {
         match std::fs::remove_file(path) { Ok(()) => {}, Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}, Err(_) => return Err("The saved token could not be removed.".into()) }
     }
     Ok(())
@@ -197,8 +223,39 @@ fn crypt(data: &[u8], encrypt: bool) -> Result<Vec<u8>, String> {
         Ok(bytes)
     }
 }
-#[cfg(target_os = "windows")] fn protect(data: &[u8]) -> Result<Vec<u8>, String> { crypt(data, true) }
-#[cfg(target_os = "windows")] pub(super) fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> { crypt(data, false) }
+#[cfg(target_os = "windows")]
+const TOKEN_FILE_MAGIC: &[u8] = b"ML-DPAPI";
+#[cfg(target_os = "windows")]
+const TOKEN_FILE_VERSION: u8 = 1;
+
+#[cfg(target_os = "windows")]
+fn protect(data: &[u8]) -> Result<Vec<u8>, String> {
+    let ciphertext = crypt(data, true)?;
+    // Only ciphertext is checksummed. This detects accidental damage in the saved
+    // file; user-bound DPAPI supplies the credential protection.
+    let checksum = Sha256::digest(&ciphertext);
+    let mut file = Vec::with_capacity(TOKEN_FILE_MAGIC.len() + 1 + checksum.len() + ciphertext.len());
+    file.extend_from_slice(TOKEN_FILE_MAGIC);
+    file.push(TOKEN_FILE_VERSION);
+    file.extend_from_slice(&checksum);
+    file.extend_from_slice(&ciphertext);
+    Ok(file)
+}
+
+#[cfg(target_os = "windows")]
+pub(super) fn unprotect(data: &[u8]) -> Result<Vec<u8>, String> {
+    const INVALID: &str = "Saved token is invalid. Replace it in Connections.";
+    let Some(envelope) = data.strip_prefix(TOKEN_FILE_MAGIC) else {
+        if TOKEN_FILE_MAGIC.starts_with(data) { return Err(INVALID.into()); }
+        // Older MeterLuma files and Cursor sign-ins both use raw DPAPI blobs.
+        return crypt(data, false);
+    };
+    let (&version, payload) = envelope.split_first().ok_or(INVALID)?;
+    if version != TOKEN_FILE_VERSION { return Err(INVALID.into()); }
+    let (checksum, ciphertext) = payload.split_at_checked(32).ok_or(INVALID)?;
+    if ciphertext.is_empty() || Sha256::digest(ciphertext)[..] != *checksum { return Err(INVALID.into()); }
+    crypt(ciphertext, false)
+}
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
 fn protect(_: &[u8]) -> Result<Vec<u8>, String> { Err("Secure account tokens are supported on Windows and macOS.".into()) }
 #[cfg(not(any(target_os = "windows", target_os = "macos")))]
@@ -209,6 +266,31 @@ mod macos;
 
 #[cfg(test)] mod tests {
     use super::*;
+    #[test] fn recovery_distinguishes_prior_and_committed_vault_records() {
+        let previous = br#"{"provider":"cursor","credential":{"access_token":"fixture","account_id":null}}"#;
+        let generation = "fc14256e-3286-44a1-913f-b04636852b07";
+        assert!(!stored_generation_matches(previous, "cursor", generation).unwrap());
+        assert!(decode(ProviderId::Cursor, previous).is_ok());
+        let mut replacement: StoredToken = serde_json::from_slice(previous).unwrap();
+        replacement.generation = Some(generation.to_string());
+        let encoded = serde_json::to_vec(&replacement).unwrap();
+        assert!(stored_generation_matches(&encoded, "cursor", generation).unwrap());
+        assert!(!stored_generation_matches(&encoded, "cursor", "different").unwrap());
+        assert!(stored_generation_matches(&encoded, "codex", generation).is_err());
+        assert!(stored_generation_matches(b"unreadable", "cursor", generation).is_err());
+    }
+    #[test] fn failed_temporary_file_cleanup_preserves_the_saved_credential() {
+        let root = std::env::temp_dir().join(format!("meterluma-vault-cleanup-{}-{}", std::process::id(), chrono::Utc::now().timestamp_nanos_opt().unwrap()));
+        let saved = root.join("cursor.bin");
+        std::fs::create_dir_all(saved.with_extension("tmp")).unwrap();
+        std::fs::write(&saved, b"test ciphertext").unwrap();
+        assert!(forget_file(&saved).is_err());
+        assert_eq!(std::fs::read(&saved).unwrap(), b"test ciphertext");
+        std::fs::remove_dir(saved.with_extension("tmp")).unwrap();
+        forget_file(&saved).unwrap();
+        assert!(!saved.exists());
+        std::fs::remove_dir(root).unwrap();
+    }
     #[test] fn saved_connection_unlock_cannot_target_provider_owned_credentials() {
         for connection in ["claude", "Claude Code-credentials", "external-../login", "external-unknown-provider"] {
             assert!(saved_connection_name(connection).is_err());
@@ -238,7 +320,7 @@ mod macos;
     #[test] fn protected_files_support_replacement_and_forgetting_without_cross_provider_use() {
         let root = std::env::temp_dir().join(format!("meterluma-vault-test-{}-{}", std::process::id(), chrono::Utc::now().timestamp_nanos_opt().unwrap()));
         let target = root.join("cursor.bin");
-        let stored = StoredToken { provider: "cursor".into(), credential: AccountToken { access_token: "synthetic-file-token".into(), account_id: None } };
+        let stored = StoredToken { provider: "cursor".into(), generation: None, credential: AccountToken { access_token: "synthetic-file-token".into(), account_id: None } };
         let bytes = serde_json::to_vec(&stored).unwrap();
         write_file(&target, &bytes).unwrap();
         let disk = std::fs::read(&target).unwrap();
@@ -260,9 +342,23 @@ mod macos;
     #[test] fn windows_encrypts_tokens_and_rejects_damaged_ciphertext() {
         let plain = b"synthetic-test-token-only";
         let encrypted = protect(plain).unwrap();
+        assert!(encrypted.starts_with(TOKEN_FILE_MAGIC));
         assert!(!encrypted.windows(plain.len()).any(|w| w == plain));
         assert_eq!(unprotect(&encrypted).unwrap(), plain);
-        let mut damaged = encrypted; let index = damaged.len() / 2; damaged[index] ^= 0xff;
-        assert!(unprotect(&damaged).is_err());
+        for index in [0, TOKEN_FILE_MAGIC.len(), TOKEN_FILE_MAGIC.len() + 1, encrypted.len() / 2] {
+            let mut damaged = encrypted.clone();
+            damaged[index] ^= 0xff;
+            assert!(unprotect(&damaged).is_err());
+        }
+        for end in [0, TOKEN_FILE_MAGIC.len() - 1, TOKEN_FILE_MAGIC.len(), TOKEN_FILE_MAGIC.len() + 12, encrypted.len() - 1] {
+            assert!(unprotect(&encrypted[..end]).is_err());
+        }
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test] fn windows_reads_existing_raw_dpapi_blobs_without_rewriting_them() {
+        let plain = b"synthetic-legacy-token";
+        let legacy = crypt(plain, true).unwrap();
+        assert_eq!(unprotect(&legacy).unwrap(), plain);
     }
 }

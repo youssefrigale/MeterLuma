@@ -1,5 +1,6 @@
 import { useEffect, type RefObject } from 'react';
 import { invoke, isTauri } from '@tauri-apps/api/core';
+import { m } from './i18n';
 
 function verticalInsets(style: CSSStyleDeclaration) {
   return parseFloat(style.paddingTop) + parseFloat(style.paddingBottom) + parseFloat(style.borderTopWidth) + parseFloat(style.borderBottomWidth);
@@ -36,7 +37,7 @@ export function usePanelHeight(panel: RefObject<HTMLElement | null>, onError: (m
   useEffect(() => {
     if (!isTauri()) return;
     if (!document.documentElement.classList.contains('native-macos')) {
-      void invoke('resize_quick').catch(() => onError('The panel could not be resized.'));
+      void invoke('resize_quick').catch(() => onError(m.settings.panelResizeFailed));
       return;
     }
     const root = panel.current!;
@@ -51,7 +52,7 @@ export function usePanelHeight(panel: RefObject<HTMLElement | null>, onError: (m
       requested = height;
       // Serialize native resizes so a slower old request cannot restore a previous page's height.
       pending = pending.then(async () => { if (active && height === requested) await invoke('resize_quick', { height }); })
-        .catch(() => { if (active) onError('The panel could not be resized.'); });
+        .catch(() => { if (active) onError(m.settings.panelResizeFailed); });
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
     const sizes = new ResizeObserver(schedule);

@@ -47,13 +47,16 @@ impl Tokens {
 
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct Day { date: String, #[serde(flatten)] tokens: Tokens, unpriced_tokens: u64, estimated_cost_usd: Option<f64> }
+pub struct Day {
+    date: String, #[serde(flatten)] tokens: Tokens, unpriced_tokens: u64, estimated_cost_usd: Option<f64>,
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")] unpriced_models: BTreeMap<String, u64>,
+}
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Model { name: String, total_tokens: u64 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct History { period_days: u32, available: bool, partial: bool, record_count: usize, scanned_at: i64, today: String, coverage_start: Option<String>, days: Vec<Day>, models: Vec<Model> }
+pub struct History { rate_table_date: &'static str, period_days: u32, available: bool, partial: bool, record_count: usize, scanned_at: i64, today: String, coverage_start: Option<String>, days: Vec<Day>, models: Vec<Model> }
 
 // Narrow rows: message content, prompts and tool data are skipped by the parser and never stored.
 #[derive(Deserialize)]
@@ -147,26 +150,30 @@ fn extract(id: ProviderId, mut reader: impl BufRead) -> Extract {
             }
         } else if !claude && row.kind == "event_msg" {
             let Some(total) = row.payload.filter(|payload| payload.kind == "token_count").and_then(|payload| payload.info).and_then(|info| Tokens::parse(&info.total_token_usage, false)) else { continue; };
-            let delta = total.delta(&previous);
             let key = Key::Codex(timestamp.timestamp_millis(), total.input_tokens, total.cached_input_tokens, total.output_tokens);
+            // Resumes can replay an earlier event in the same file. It must not rewind the baseline.
+            if events.contains(&key) { continue; }
+            if events.len() >= RECORD_LIMIT { out.partial = true; break; }
+            events.insert(key.clone());
+            let delta = total.delta(&previous);
             previous = total;
             if !openai_provider {continue;}
-            // Totals are cumulative per file; copies of an event across files are removed by the scan.
-            if events.insert(key.clone()) { out.records.push(Usage { date, model: model.clone(), key: Some(key), tokens: delta, fast: false }); }
+            out.records.push(Usage { date, model: model.clone(), key: Some(key), tokens: delta, fast: false });
         }
     }
     out.records.shrink_to_fit();
     out
 }
 
-struct Total { tokens: Tokens, unpriced: u64, cost: Option<f64> }
+#[derive(Default)]
+struct Total { tokens: Tokens, unpriced: BTreeMap<String, u64>, cost: f64 }
 struct Scanner {
     claude: bool, days: BTreeMap<NaiveDate, Total>, models: HashMap<Arc<str>, u64>, seen: HashSet<Key>,
     messages: HashMap<Box<str>, (NaiveDate, Arc<str>, Tokens, bool)>, records: usize, partial: bool,
 }
 impl Scanner {
     fn new(id: ProviderId, today: NaiveDate, period_days: u32) -> Self {
-        let days = (0..u64::from(period_days)).filter_map(|offset| today.checked_sub_days(Days::new(offset))).map(|date| (date, Total { tokens: Tokens::default(), unpriced: 0, cost: Some(0.0) })).collect();
+        let days = (0..u64::from(period_days)).filter_map(|offset| today.checked_sub_days(Days::new(offset))).map(|date| (date, Total::default())).collect();
         Self { claude: matches!(id, ProviderId::Claude), days, models: HashMap::new(), seen: HashSet::new(), messages: HashMap::new(), records: 0, partial: false }
     }
     fn add(&mut self, date: NaiveDate, model: &Arc<str>, tokens: &Tokens, fast: bool) {
@@ -179,8 +186,8 @@ impl Scanner {
             crate::pricing::claude_value(model, tokens.input_tokens, tokens.output_tokens, tokens.cached_input_tokens, tokens.cache_write_tokens, tokens.cache_write_1h_tokens, fast)
         } else { crate::pricing::codex_value(model, tokens.input_tokens, tokens.output_tokens, tokens.cached_input_tokens) };
         match estimate {
-            Some(value) => day.cost = day.cost.map(|prior| prior + value),
-            None => day.unpriced += tokens.total_tokens,
+            Some(value) => day.cost += value,
+            None => *day.unpriced.entry(model.to_string()).or_default() += tokens.total_tokens,
         }
         *self.models.entry(model.clone()).or_default() += tokens.total_tokens;
         self.records += 1;
@@ -209,8 +216,12 @@ impl Scanner {
         // Days before the first recorded usage are not recorded (missing or deleted logs), not zero-cost days.
         let coverage = self.days.iter().find(|(_, day)| day.tokens.total_tokens > 0).map(|(date, _)| *date);
         let period_days = self.days.len() as u32;
-        let days = self.days.into_iter().map(|(date, day)| Day { date: date.to_string(), estimated_cost_usd: day.cost.filter(|_| coverage.is_some_and(|start| date >= start)), unpriced_tokens: day.unpriced, tokens: day.tokens }).collect();
-        History { period_days, available, partial: self.partial, record_count: self.records, scanned_at: Utc::now().timestamp_millis(), today: today.to_string(), coverage_start: coverage.map(|date| date.to_string()), days, models }
+        let days = self.days.into_iter().map(|(date, day)| {
+            let unpriced_tokens = day.unpriced.values().sum();
+            let has_estimate = coverage.is_some_and(|start| date >= start) && (day.tokens.total_tokens == 0 || day.tokens.total_tokens > unpriced_tokens);
+            Day { date: date.to_string(), estimated_cost_usd: has_estimate.then_some(day.cost), unpriced_tokens, unpriced_models: day.unpriced, tokens: day.tokens }
+        }).collect();
+        History { rate_table_date: crate::pricing::RATE_TABLE_DATE, period_days, available, partial: self.partial, record_count: self.records, scanned_at: Utc::now().timestamp_millis(), today: today.to_string(), coverage_start: coverage.map(|date| date.to_string()), days, models }
     }
 }
 
@@ -365,10 +376,14 @@ impl HistoryService {
     }
 }
 #[tauri::command]
-pub async fn read_usage_history(service: tauri::State<'_, HistoryService>, provider_id: ProviderId, config_directory: Option<String>, days: Option<u32>) -> Result<History, String> {
-    let days = checked_days(days)?;
-    let root = if matches!(provider_id, ProviderId::Cursor) { None } else { Some(crate::profiles::root(provider_id, config_directory.as_deref())?) };
-    service.read(provider_id, root, days).await
+pub async fn read_usage_history(window: tauri::WebviewWindow, service: tauri::State<'_, HistoryService>, provider_id: ProviderId, config_directory: Option<String>, days: Option<u32>) -> Result<History, String> {
+    let result = async {
+        let days = checked_days(days)?;
+        let root = if matches!(provider_id, ProviderId::Cursor) { None } else { Some(crate::profiles::root(provider_id, config_directory.as_deref())?) };
+        service.read(provider_id, root, days).await
+    }.await;
+    crate::usage_wake::after_lookup(&window);
+    result
 }
 
 fn checked_days(days: Option<u32>) -> Result<u32, String> {
@@ -467,6 +482,14 @@ mod tests {
         assert_eq!((history.record_count, total(&history)), (2, 21_024 + 21_005));
     }
     #[test]
+    fn replaying_earlier_codex_events_does_not_rewind_the_next_delta() {
+        let counts = [codex_count(&ago(30), 10, 2, 1), codex_count(&ago(20), 20, 4, 2), codex_count(&ago(10), 30, 6, 3)];
+        let lines = [&counts[0], &counts[1], &counts[0], &counts[2]].map(String::as_str).join("\n");
+        let parsed = extract(ProviderId::Codex, Cursor::new(lines.as_bytes()));
+        assert_eq!(parsed.records.len(), 3);
+        assert_eq!(parsed.records.iter().map(|r| r.tokens.total_tokens).sum::<u64>(), 33);
+    }
+    #[test]
     fn codex_counts_cumulative_deltas_once_across_copied_sessions() {
         let temp = Temp::new("codex"); let (first, second) = (ago(20), ago(10));
         let header = [format!(r#"{{"timestamp":"{first}","type":"session_meta","payload":{{"id":"s","cwd":"/work","instructions":"private instructions"}}}}"#),
@@ -548,7 +571,9 @@ mod tests {
         scan.add(two_days, &Arc::from("us.anthropic.claude-opus-5-5-v1:0"), &Tokens { output_tokens: 1_000_000, total_tokens: 1_000_000, ..Tokens::default() }, true);
         let history = scan.finish(true, today); let days = &history.days[history.days.len() - 3..];
         assert!((days[2].estimated_cost_usd.unwrap() - 4.0).abs() < 0.000001 && days[2].unpriced_tokens == 1 && days[2].tokens.total_tokens == 1_000_001);
-        assert_eq!((days[1].estimated_cost_usd, days[1].unpriced_tokens), (Some(0.0), 7));
+        assert_eq!((days[1].estimated_cost_usd, days[1].unpriced_tokens), (None, 7));
+        assert_eq!(days[1].unpriced_models.get("Unknown model"), Some(&7));
+        assert_eq!(days[2].unpriced_models.get("claude-experimental-9"), Some(&1));
         assert!((days[0].estimated_cost_usd.unwrap() - 40.0).abs() < 0.000001 && days[0].unpriced_tokens == 0);
         let mut codex = Scanner::new(ProviderId::Codex, today, 30);
         codex.add(yesterday, &Arc::from("gpt-6.1-sol"), &Tokens { input_tokens: 200_000, cached_input_tokens: 100_000, output_tokens: 10_000, total_tokens: 210_000, ..Tokens::default() }, false);

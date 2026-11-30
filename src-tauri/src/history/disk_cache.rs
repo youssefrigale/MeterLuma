@@ -5,6 +5,7 @@ use sha2::{Digest, Sha256};
 use std::{fs, io::{Read, Write}, path::{Path, PathBuf}, sync::Arc, time::SystemTime};
 
 const MAX_ENTRY: u64 = 16 * 1024 * 1024;
+const EXTRACT_VERSION: u32 = 3;
 const MAX_BYTES: u64 = 256 * 1024 * 1024;
 
 #[derive(Clone)]
@@ -32,14 +33,14 @@ impl DiskCache {
         let mut bytes = Vec::new(); fs::File::open(path).ok()?.take(MAX_ENTRY + 1).read_to_end(&mut bytes).ok()?;
         if bytes.len() as u64 > MAX_ENTRY { return None; }
         let stored: StoredExtract = serde_json::from_slice(&bytes).ok()?;
-        if stored.version != 2 || stored.len != len || stored.modified != stamp(modified)? || stored.zone != Local::now().offset().local_minus_utc() || stored.records.len() > RECORD_LIMIT { return None; }
+        if stored.version != EXTRACT_VERSION || stored.len != len || stored.modified != stamp(modified)? || stored.zone != Local::now().offset().local_minus_utc() || stored.records.len() > RECORD_LIMIT { return None; }
         let records = stored.records.into_iter().map(record).collect::<Option<Vec<_>>>()?;
         Some(Arc::new(Extract { records, partial: stored.partial, cacheable: true }))
     }
     // Cache failures only cost a future rescan. Authoritative history always comes from the source logs.
     pub(super) fn save(&self, key: &(bool, PathBuf), len: u64, modified: SystemTime, parsed: &Extract) {
         let Some(modified) = stamp(modified) else { return; };
-        let stored = StoredExtract { version: 2, len, modified, zone: Local::now().offset().local_minus_utc(), partial: parsed.partial, records: parsed.records.iter().map(|row| StoredUsage { date: row.date.to_string(), model: row.model.to_string(), key: row.key.clone(), tokens: row.tokens.clone(), hour_writes: row.tokens.cache_write_1h_tokens, fast: row.fast }).collect() };
+        let stored = StoredExtract { version: EXTRACT_VERSION, len, modified, zone: Local::now().offset().local_minus_utc(), partial: parsed.partial, records: parsed.records.iter().map(|row| StoredUsage { date: row.date.to_string(), model: row.model.to_string(), key: row.key.clone(), tokens: row.tokens.clone(), hour_writes: row.tokens.cache_write_1h_tokens, fast: row.fast }).collect() };
         let Ok(bytes) = serde_json::to_vec(&stored) else { return; };
         if bytes.len() as u64 > MAX_ENTRY { return; }
         let target = self.path(key); let temporary = target.with_extension(format!("tmp-{}", std::process::id()));

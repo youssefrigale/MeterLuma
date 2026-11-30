@@ -4,18 +4,21 @@ import type { Provider, Settings } from './model';
 import type { AdditionalResult } from './additional/model';
 import { hasProviderConsent } from './legal';
 import { notificationPreferences, type NotificationPreferences } from './notificationPreferences';
-import { notificationCandidates, notificationReadings, type PaceEpisode } from './notificationPolicy';
+import { notificationCandidates, notificationReadings, type NotificationReading, type PaceEpisode } from './notificationPolicy';
 import { deliverUsageNotices, NOTIFICATION_HISTORY } from './notificationDelivery';
 import { restoreNotificationPace, saveNotificationPace, NOTIFICATION_PACE } from './notificationPace';
+import { m, nativeText } from './i18n';
 
 export type NotificationPermission = 'not_determined' | 'denied' | 'authorized' | 'provisional' | 'unsupported' | 'unavailable';
 const allowed = (permission: NotificationPermission | undefined) => permission === 'authorized' || permission === 'provisional';
 
-export function useUsageNotifications(options: { settings: Settings; providers: Provider[]; additional: AdditionalResult[]; remember: (preferences: NotificationPreferences) => boolean }) {
+export function useUsageNotifications(options: { readings: NotificationReading[]; settings: Settings; languageReady: boolean; providers: Provider[]; additional: AdditionalResult[]; remember: (preferences: NotificationPreferences) => boolean }) {
   const [permission, setPermission] = useState<NotificationPermission>();
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
-  const [error, setError] = useState('');
+  type Issue = 'notSaved' | 'readFailed' | 'notAllowed' | 'requestFailed' | 'storageFailed' | 'clearFailed' | 'openFailed' | { reason: string };
+  const [issue, setIssue] = useState<Issue>();
+  const error = typeof issue === 'string' ? m.settings.notifications[issue] : issue ? m.settings.notifications.paused(nativeText(issue.reason)) : '';
   const episodes = useRef(new Map<string, PaceEpisode>());
   const pending = useRef(false);
   const mounted = useRef(false);
@@ -25,12 +28,12 @@ export function useUsageNotifications(options: { settings: Settings; providers: 
   const preferences = notificationPreferences(options.settings.notifications);
   useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   function remember(preferences: NotificationPreferences) {
-    if (!latest.current.remember(preferences)) setError('Notification preferences could not be saved. Try again.');
+    if (!latest.current.remember(preferences)) setIssue('notSaved');
   }
   async function readPermission() {
-    setBusy(true); setError('');
+    setBusy(true); setIssue(undefined);
     try { setPermission(await invoke<NotificationPermission>('notification_permission')); }
-    catch { setPermission(undefined); setError('macOS notification settings could not be read. Try checking again.'); }
+    catch { setPermission('unavailable'); setIssue('readFailed'); }
     finally { setBusy(false); }
   }
   useEffect(() => {
@@ -41,21 +44,26 @@ export function useUsageNotifications(options: { settings: Settings; providers: 
   async function toggle() {
     if (busy) return;
     const current = notificationPreferences(latest.current.settings.notifications);
-    if (current.enabled) { remember({ ...current, enabled: false }); setError(''); return; }
-    setBusy(true); setError('');
+    if (current.enabled) { setIssue(undefined); remember({ ...current, enabled: false }); return; }
+    setBusy(true); setIssue(undefined);
     try {
       const actual = allowed(permission) ? permission : await invoke<NotificationPermission>('request_notification_permission');
       setPermission(actual);
       if (allowed(actual)) remember({ ...notificationPreferences(latest.current.settings.notifications), enabled: true });
-      else setError('Notifications are not allowed. Enable MeterLuma in macOS notification settings, then check again.');
-    } catch { setError('Notification permission could not be requested. Check macOS and try again.'); }
+      else setIssue('notAllowed');
+    } catch { setIssue('requestFailed'); }
     finally { setBusy(false); }
   }
   function permitted() {
     const current = latest.current;
-    return isTauri() && notificationPreferences(current.settings.notifications).enabled && hasProviderConsent(current.settings) && !current.settings.demo && allowed(current.permission);
+    return isTauri() && current.languageReady && notificationPreferences(current.settings.notifications).enabled && hasProviderConsent(current.settings) && !current.settings.demo && allowed(current.permission);
   }
-  const signature = JSON.stringify([notificationReadings(options.settings, options.providers, options.additional, Date.now()), preferences, options.settings.alerts, permission, error, options.settings.demo, hasProviderConsent(options.settings)]);
+  const now = Date.now();
+  const readings = options.readings;
+  const nextReminderAt = permitted() && !error && preferences.resetMinutes
+    ? Math.min(...readings.flatMap(row => row.resetAt !== null && row.usedPercent < 100 ? [row.resetAt - preferences.resetMinutes * 60_000] : []).filter(time => time > now))
+    : Infinity;
+  const signature = JSON.stringify([readings, preferences, options.settings.alerts, options.languageReady, permission, error, options.settings.demo, hasProviderConsent(options.settings)]);
   useEffect(() => {
     if (!permitted() || error) return;
     let active = true;
@@ -71,7 +79,7 @@ export function useUsageNotifications(options: { settings: Settings; providers: 
         if (notificationPreferences(current.settings.notifications).pace) await saveNotificationPace(readings, episodes.current);
         await deliverUsageNotices(candidates, () => active && permitted());
       }
-      catch (reason) { if (mounted.current && notificationPreferences(latest.current.settings.notifications).enabled) setError(typeof reason === 'string' ? `${reason} Notifications paused; clear history to retry failed alerts.` : 'Notification history could not be read or saved. Notifications paused; free space or clear history, then retry.'); }
+      catch (reason) { if (mounted.current && notificationPreferences(latest.current.settings.notifications).enabled) setIssue(typeof reason === 'string' ? { reason } : 'storageFailed'); }
       finally { pending.current = false; if (mounted.current) setSending(false); if (!active) dispatchLatest.current?.(); }
     }
     dispatchLatest.current = () => { void dispatch(); };
@@ -80,12 +88,12 @@ export function useUsageNotifications(options: { settings: Settings; providers: 
   }, [signature]);
   function clearHistory() {
     if (pending.current) return;
-    try { localStorage.removeItem(NOTIFICATION_HISTORY); localStorage.removeItem(NOTIFICATION_PACE); episodes.current.clear(); setError(''); void readPermission(); }
-    catch { setError('Notification history could not be cleared. Check available storage and try again.'); }
+    try { localStorage.removeItem(NOTIFICATION_HISTORY); localStorage.removeItem(NOTIFICATION_PACE); episodes.current.clear(); setIssue(undefined); void readPermission(); }
+    catch { setIssue('clearFailed'); }
   }
   async function openSettings() {
     try { await invoke('open_notification_settings'); }
-    catch { setError('System Settings could not be opened. Open it from the Apple menu, then choose Notifications → MeterLuma.'); }
+    catch { setIssue('openFailed'); }
   }
-  return { preferences, permission, busy: busy || sending, error, toggle, readPermission, clearHistory, openSettings, change: (update: Partial<NotificationPreferences>) => remember({ ...notificationPreferences(latest.current.settings.notifications), ...update }) };
+  return { preferences, permission, nextReminderAt, recheck: () => dispatchLatest.current?.(), busy: busy || sending, error, toggle, readPermission, clearHistory, openSettings, change: (update: Partial<NotificationPreferences>) => remember({ ...notificationPreferences(latest.current.settings.notifications), ...update }) };
 }

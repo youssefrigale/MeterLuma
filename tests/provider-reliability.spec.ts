@@ -1,3 +1,4 @@
+import { visibleAdditionalReadings, type AdditionalSnapshot } from '../src/additional/model';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { LEGAL, countCalls, history, holdNative, nativeBridge, nativeCalls, releaseNative } from './fixtures';
@@ -220,7 +221,18 @@ test('a lookup that throws while settling does not block later refreshes', async
 
 test('an additional provider window that has already reset is not reported as exhausted', () => {
   const now = Date.UTC(2026, 10, 1, 12);
-  const result = (resetAt: number) => ({ id: 'opencode', label: 'OpenCode', snapshot: { id: 'opencode', name: 'OpenCode', plan: null, amounts: [], notice: null, fetchedAt: now - 600_000, cached: true, metrics: [{ label: 'Session', usedPercent: 100, resetAt }] } });
+  const result = (resetAt: number) => ({ id: 'opencode', label: 'OpenCode', snapshot: { id: 'opencode', name: 'OpenCode', plan: null, amounts: [], notice: null, fetchedAt: now - 240_000, cached: true, metrics: [{ label: 'Session', usedPercent: 100, resetAt }] } });
   expect(trayWarningReasons([], [result(now - 1000)], undefined, { now, interval: 300_000 })).not.toContain('OpenCode: Session exhausted');
   expect(trayWarningReasons([], [result(now + 3_600_000)], undefined, { now, interval: 300_000 })).toContain('OpenCode: Session exhausted');
+});
+
+
+test('saved IDE readings expire at their source-specific age even with a later quota reset', () => {
+  const fetchedAt = Date.UTC(2030, 0, 1);
+  for (const [id, age] of [['kiro', 900_000], ['jetbrains', 86_400_000], ['opencode', 300_000]] as const) {
+    const snapshot: AdditionalSnapshot = { id, name: id, fetchedAt, cached: true, plan: null, notice: null, amounts: [],
+      metrics: [{ label: 'Allowance', usedPercent: 10, resetAt: fetchedAt + 90_000_000 }, { label: 'No reset', usedPercent: 5, resetAt: null }] };
+    expect(visibleAdditionalReadings(snapshot, fetchedAt + age).metrics).toHaveLength(2);
+    expect(visibleAdditionalReadings(snapshot, fetchedAt + age + 1).metrics).toEqual([]);
+  }
 });

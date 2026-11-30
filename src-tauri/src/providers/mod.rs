@@ -7,6 +7,7 @@ mod cooldowns;
 mod snapshots;
 mod tokens;
 pub mod manual;
+pub mod connection_change;
 pub(crate) mod additional;
 
 use serde::{Deserialize, Serialize};
@@ -83,7 +84,7 @@ pub struct Snapshot {
 }
 
 struct Cache { fingerprint: [u8; 32], checked_at: Instant, until: Instant, result: Result<Snapshot, String> }
-struct Lookup { started: Instant, done: Instant, fingerprint: Option<[u8; 32]>, result: Result<Snapshot, String> }
+struct Lookup { started: Instant, done: Instant, fingerprint: Option<[u8; 32]>, result: Result<Snapshot, ProviderFailure> }
 
 fn before_reset(snapshot: &Snapshot) -> bool { snapshot.metrics.iter().all(|metric| metric.reset_at.is_none_or(|reset| reset > chrono::Utc::now().timestamp_millis())) }
 
@@ -95,8 +96,8 @@ pub struct ProviderService {
     claude_credential: fn(&Path, bool) -> Result<claude::SignIn, String>,
     claude_account: fn(&Path, bool) -> Option<String>,
     codex: std::sync::Mutex<HashMap<String, Arc<Mutex<Option<Lookup>>>>>,
-    codex_runner: fn(&Path) -> Result<serde_json::Value, String>,
-    codex_token_runner: fn(&tokens::AccountToken) -> Result<serde_json::Value, String>,
+    codex_runner: fn(&Path) -> Result<serde_json::Value, codex::LookupError>,
+    codex_token_runner: fn(&tokens::AccountToken) -> Result<serde_json::Value, codex::LookupError>,
     manual_credential: fn(ProviderId) -> Result<tokens::AccountToken, String>,
     cursor_credential: fn(&Path, bool) -> Result<auth::Credential, String>,
     cooldowns: std::sync::Mutex<cooldowns::Cooldowns>,
@@ -145,7 +146,7 @@ impl ProviderService {
         // Legacy/history-only calls never access Claude credentials or the network.
         if matches!(id, ProviderId::Claude) { return Err(ProviderFailure::new(CLAUDE_UNAVAILABLE.into(), None, None)); }
         let root = crate::profiles::root(id, directory.as_deref()).map_err(|message| ProviderFailure::new(message, None, None))?;
-        if matches!(id, ProviderId::Codex) { return self.codex(root, fresh_after).await.map_err(|message| ProviderFailure::new(message, None, None)); }
+        if matches!(id, ProviderId::Codex) { return self.codex(root, fresh_after).await; }
         self.cursor(root, directory.is_none(), fresh_after).await
     }
 
@@ -156,25 +157,51 @@ impl ProviderService {
 
     // One CLI process per profile at a time: concurrent requests share the in-flight lookup, and a success stays fresh
     // briefly for polling. A manual refresh reuses only a lookup that finished after it was asked for.
-    async fn codex(&self, root: PathBuf, fresh_after: Option<Instant>) -> Result<Snapshot, String> {
+    async fn codex(&self, root: PathBuf, fresh_after: Option<Instant>) -> Result<Snapshot, ProviderFailure> {
         let asked = Instant::now();
         let fingerprint = codex::auth_fingerprint(&root);
         let key = cooldowns::key(ProviderId::Codex, &root);
         let slot = {
             let mut slots = self.codex.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
             if slots.len() >= 16 && !slots.contains_key(&key) { slots.retain(|_, slot| Arc::strong_count(slot) > 1); }
-            slots.entry(key).or_default().clone()
+            slots.entry(key.clone()).or_default().clone()
         };
         let mut last = slot.lock().await;
+        if let Some(until) = fingerprint.and_then(|fp| self.cooldowns.lock().ok()?.until(&key, &fp)) {
+            return Err(ProviderFailure::new("The provider is limiting requests. Wait for the retry time.".into(), Some(until), None));
+        }
+        // A Keychain-only profile may have no auth.json fingerprint. Honor its deadline in memory.
+        if let Some(failure) = last.as_ref().filter(|lookup| lookup.fingerprint == fingerprint)
+            .and_then(|lookup| lookup.result.as_ref().err())
+            .filter(|error| error.retry_at.is_some_and(|until| until > chrono::Utc::now().timestamp_millis())) {
+            return Err(failure.clone());
+        }
         // A poll shares a lookup that finished while it waited; a manual refresh only one that started after the click.
         let shared = |lookup: &Lookup| fresh_after.map_or(lookup.done >= asked, |after| lookup.started >= after);
         if let Some(lookup) = last.as_ref().filter(|lookup| lookup.fingerprint == fingerprint && (shared(lookup) || (fresh_after.is_none() && fingerprint.is_some() && lookup.result.as_ref().is_ok_and(before_reset) && lookup.done.elapsed() < CODEX_FRESH))) { return lookup.result.clone(); }
         let started = Instant::now();
         let run = self.codex_runner;
         let lookup_root = root.clone();
-        let mut result = tauri::async_runtime::spawn_blocking(move || run(&lookup_root)).await.map_err(|_| "The Codex quota lookup could not complete.".to_string())
-            .and_then(|value| value).and_then(|value| map::map(ProviderId::Codex, &codex::normalized(&value)));
-        if codex::auth_fingerprint(&root) != fingerprint { result = Err("Your Codex sign-in changed. Refresh again to read the current account.".into()); }
+        let lookup = tauri::async_runtime::spawn_blocking(move || run(&lookup_root)).await
+            .map_err(|_| codex::LookupError::from("The Codex quota lookup could not complete."))
+            .and_then(|value| value)
+            .and_then(|value| map::map(ProviderId::Codex, &codex::normalized(&value)).map_err(Into::into));
+        let result = if codex::auth_fingerprint(&root) != fingerprint {
+            Err(ProviderFailure::new("Your Codex sign-in changed. Refresh again to read the current account.".into(), None, None))
+        } else {
+            lookup.map_err(|error| {
+                let until = error.retry_seconds.map(|seconds| {
+                    if let Some(fp) = fingerprint {
+                        if let Ok(mut store) = self.cooldowns.lock() {
+                            store.set(key.clone(), &fp, seconds);
+                            if let Some(until) = store.until(&key, &fp) { return until; }
+                        }
+                    }
+                    chrono::Utc::now().timestamp_millis() + seconds as i64 * 1000
+                });
+                ProviderFailure::new(error.message, until, None)
+            })
+        };
         *last = Some(Lookup { started, done: Instant::now(), fingerprint, result: result.clone() });
         result
     }
@@ -317,19 +344,25 @@ async fn response_result(request: reqwest::RequestBuilder, id: ProviderId) -> (R
 }
 
 #[tauri::command]
-pub async fn refresh_provider(service: tauri::State<'_, ProviderService>, provider_id: ProviderId, config_directory: Option<String>, token_mode: Option<bool>, claude_live: Option<bool>, force_refresh: Option<bool>) -> Result<Snapshot, ProviderFailure> {
+pub async fn refresh_provider(window: tauri::WebviewWindow, service: tauri::State<'_, ProviderService>, provider_id: ProviderId, config_directory: Option<String>, token_mode: Option<bool>, claude_live: Option<bool>, force_refresh: Option<bool>) -> Result<Snapshot, ProviderFailure> {
     let fresh_after = force_refresh.filter(|force| *force).map(|_| Instant::now());
-    if token_mode == Some(true) { return service.refresh_token(provider_id, fresh_after).await; }
-    if matches!(provider_id, ProviderId::Claude) && claude_live == Some(true) { return service.refresh_claude(config_directory, fresh_after).await; }
-    service.refresh(provider_id, config_directory, fresh_after).await
+    let result = if token_mode == Some(true) {
+        service.refresh_token(provider_id, fresh_after).await
+    } else if matches!(provider_id, ProviderId::Claude) && claude_live == Some(true) {
+        service.refresh_claude(config_directory, fresh_after).await
+    } else {
+        service.refresh(provider_id, config_directory, fresh_after).await
+    };
+    crate::usage_wake::after_lookup(&window);
+    result
 }
 
-#[derive(Serialize)]
+#[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ProviderFailure { code: &'static str, message: String, retry_at: Option<i64>, last_snapshot: Option<Box<Snapshot>> }
 impl ProviderFailure {
     fn new(message: String, retry_at: Option<i64>, last_snapshot: Option<Snapshot>) -> Self {
-        let code = if retry_at.is_some() { "rate_limited" } else if message.contains("sign-in") || message.contains("Sign in") || message.contains("subscription") { "sign_in_required" } else { "unavailable" };
+        let code = if retry_at.is_some() { "rate_limited" } else if message.contains("sign-in") || message.contains("Sign in") || message.contains("subscription") || message == "Your Codex account token expired. Replace it in Connections." { "sign_in_required" } else { "unavailable" };
         Self { code, message, retry_at, last_snapshot: last_snapshot.map(Box::new) }
     }
 }
@@ -524,18 +557,18 @@ mod tests {
     }
 
     static CODEX_RUNS: AtomicUsize = AtomicUsize::new(0);
-    fn fake_codex(_: &Path) -> Result<serde_json::Value, String> {
+    fn fake_codex(_: &Path) -> Result<serde_json::Value, codex::LookupError> {
         CODEX_RUNS.fetch_add(1, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(300));
         Ok(serde_json::json!({"rateLimits":{"primary":{"usedPercent":25,"windowDurationMins":300,"resetsAt":4_102_444_800i64}}}))
     }
     static FAILED_RUNS: AtomicUsize = AtomicUsize::new(0);
-    fn failing_codex(_: &Path) -> Result<serde_json::Value, String> {
+    fn failing_codex(_: &Path) -> Result<serde_json::Value, codex::LookupError> {
         FAILED_RUNS.fetch_add(1, Ordering::SeqCst);
         std::thread::sleep(Duration::from_millis(300));
         Err("Codex quota lookup timed out. Local history is still available.".into())
     }
-    fn concurrently(service: &Arc<ProviderService>, root: &Path, count: usize) -> Vec<Result<Snapshot, String>> {
+    fn concurrently(service: &Arc<ProviderService>, root: &Path, count: usize) -> Vec<Result<Snapshot, ProviderFailure>> {
         let tasks: Vec<_> = (0..count).map(|_| { let (service, root) = (service.clone(), root.to_path_buf()); tauri::async_runtime::spawn(async move { service.codex(root, None).await }) }).collect();
         tasks.into_iter().map(|task| tauri::async_runtime::block_on(task).unwrap()).collect()
     }
@@ -574,12 +607,35 @@ mod tests {
     }
 
     #[test]
+    fn a_throttled_codex_profile_reuses_its_deadline_for_manual_refreshes() {
+        static RUNS: AtomicUsize = AtomicUsize::new(0);
+        let mut service = ProviderService::with_cache(None).unwrap();
+        service.codex_runner = |_| {
+            RUNS.fetch_add(1, Ordering::SeqCst);
+            Err(codex::LookupError { message: "The provider is limiting requests. Wait for the retry time.".into(), retry_seconds: Some(93) })
+        };
+        let root = std::env::temp_dir().join(format!("meterluma-throttled-codex-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("auth.json"), b"synthetic-account").unwrap();
+        let first = tauri::async_runtime::block_on(service.codex(root.clone(), None)).err().unwrap();
+        let second = tauri::async_runtime::block_on(service.codex(root.clone(), Some(Instant::now()))).err().unwrap();
+        assert_eq!(first.code, "rate_limited");
+        assert!(first.retry_at.is_some_and(|until| until > chrono::Utc::now().timestamp_millis() + 90_000));
+        assert_eq!(RUNS.load(Ordering::SeqCst), 1);
+        assert_eq!(first.retry_at, second.retry_at);
+        std::fs::write(root.join("auth.json"), b"another-synthetic-account").unwrap();
+        let _ = tauri::async_runtime::block_on(service.codex(root.clone(), None));
+        assert_eq!(RUNS.load(Ordering::SeqCst), 2);
+        std::fs::remove_dir_all(root).unwrap();
+    }
+
+    #[test]
     fn concurrent_codex_failures_are_shared_but_never_cached() {
         let mut service = ProviderService::with_cache(None).unwrap();
         service.codex_runner = failing_codex;
         let service = Arc::new(service);
         let root = std::env::temp_dir().join("meterluma-codex-profile-failing");
-        for result in concurrently(&service, &root, 2) { assert!(result.err().unwrap().contains("timed out")); }
+        for result in concurrently(&service, &root, 2) { assert!(result.err().unwrap().message.contains("timed out")); }
         assert_eq!(FAILED_RUNS.load(Ordering::SeqCst), 1);
         assert!(tauri::async_runtime::block_on(service.codex(root, None)).is_err());
         assert_eq!(FAILED_RUNS.load(Ordering::SeqCst), 2);

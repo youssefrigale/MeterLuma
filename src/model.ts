@@ -1,14 +1,18 @@
+import { readCredentialWrites, type PendingCredentialWrite } from './connectionIntent';
+import { readTrayPin, type TrayPin } from './trayPin';
 import { notificationPreferences, type NotificationPreferences } from './notificationPreferences';
 import { overviewCardKeys } from './collapsedCards';
 import { additionalProviderOrder } from './providerOrder';
-import { additionalConnections, type AdditionalConnection } from './additional/model';
+import { additionalConnections, additionalProvider, supportsLiveAdditionalQuota, type AdditionalConnection } from './additional/model';
+import { currency } from './i18n/runtime';
+import { isLanguageSetting, type LanguageSetting } from './i18n';
 export type ProviderId = 'claude' | 'codex' | 'cursor';
 // Sample data is a developer preview; release builds always use real-data mode.
 export const DEMO_AVAILABLE = import.meta.env.DEV;
 export type Theme = 'dark' | 'light' | 'system';
 export type HistoryDays = 30 | 90 | 365;
 export interface AccountProfile { key: string; providerId: ProviderId; label: string; directory: string; paused?: boolean }
-export interface AlertRule { key: string; providerId: ProviderId; threshold: number; enabled: boolean }
+export interface AlertRule { key: string; providerId: string; connection?: string; threshold: number; enabled: boolean }
 export interface Settings {
   theme: Theme;
   demo: boolean;
@@ -17,6 +21,8 @@ export interface Settings {
   enabled: ProviderId[];
   liveProviders: ProviderId[];
   tokenProviders?: ProviderId[];
+  pendingCredentialRemovals?: string[];
+  pendingCredentialWrites?: PendingCredentialWrite[];
   // Explicit disconnects survive automatic local discovery and restarts.
   ignoredLocalProviders?: ProviderId[];
   resetStyle: 'relative' | 'absolute';
@@ -30,6 +36,7 @@ export interface Settings {
   additionalConnections?: AdditionalConnection[];
   pacing?: boolean;
   compactOverview?: boolean;
+  trayPin?: TrayPin;
   trayMetric?: 'session' | 'weekly' | 'lowest';
   // How many providers the macOS menu bar shows side by side; 1 keeps the single provider you have open.
   trayProviders?: 1 | 3 | 5;
@@ -37,10 +44,12 @@ export interface Settings {
   notifications?: NotificationPreferences;
   expandedCards?: string[];
   additionalProviderOrder?: string[];
+  // 'system' follows the computer's language when MeterLuma has it, otherwise English.
+  language?: LanguageSetting;
 }
 export interface Metric { label: string; usedPercent: number; resetAt: number | null; periodMinutes?: number }
-export interface UsageDay { date: string; inputTokens: number; cachedInputTokens: number; cacheWriteTokens: number; outputTokens: number; totalTokens: number; estimatedCostUsd?: number | null; unpricedTokens?: number }
-export interface UsageHistory { periodDays?: number; available: boolean; partial: boolean; recordCount: number; scannedAt: number; today: string; coverageStart?: string | null; days: UsageDay[]; models: { name: string; totalTokens: number }[] }
+export interface UsageDay { date: string; inputTokens: number; cachedInputTokens: number; cacheWriteTokens: number; outputTokens: number; totalTokens: number; estimatedCostUsd?: number | null; unpricedTokens?: number; unpricedModels?: Record<string, number> }
+export interface UsageHistory { rateTableDate?: string; periodDays?: number; available: boolean; partial: boolean; recordCount: number; scannedAt: number; today: string; coverageStart?: string | null; days: UsageDay[]; models: { name: string; totalTokens: number }[] }
 export interface Provider {
   id: ProviderId;
   name: string;
@@ -71,6 +80,23 @@ export const defaults: Settings = { theme: 'system', demo: false, remaining: tru
 export const SETTINGS_KEY = 'meterluma.settings.v2';
 const providerIds: ProviderId[] = ['claude', 'codex', 'cursor'];
 
+function alertRules(raw: unknown, claudeLive: boolean): AlertRule[] {
+  if (!Array.isArray(raw)) return [];
+  const rules: AlertRule[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') continue;
+    const { key, providerId, connection, threshold, enabled } = entry;
+    if (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(key) || rules.some(rule => rule.key === key)) continue;
+    if (typeof providerId !== 'string' || !(providerIds.includes(providerId as ProviderId) || supportsLiveAdditionalQuota(providerId))) continue;
+    if (providerId === 'claude' && !claudeLive) continue;
+    if (connection !== undefined && (typeof connection !== 'string' || !/^[a-zA-Z0-9_:-]{1,100}$/.test(connection))) continue;
+    if (typeof enabled !== 'boolean' || !Number.isFinite(threshold) || threshold < 1 || threshold > 100) continue;
+    rules.push({ key, providerId, ...(connection ? { connection } : {}), threshold, enabled });
+    if (rules.length === 12) break;
+  }
+  return rules;
+}
+
 export function settingsFromValue(value: unknown): Settings {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return { ...defaults };
   const parsed = value as Record<string, unknown>;
@@ -84,6 +110,8 @@ export function settingsFromValue(value: unknown): Settings {
     refreshMinutes: [1, 5, 15, 30, 60].includes(Number(parsed.refreshMinutes)) ? Number(parsed.refreshMinutes) : defaults.refreshMinutes,
     enabled: Array.isArray(enabled) ? providerIds.filter(id => enabled.includes(id)) : [...defaults.enabled],
     liveProviders: Array.isArray(liveProviders) ? providerIds.filter(id => liveProviders.includes(id)) : [],
+    pendingCredentialWrites: readCredentialWrites(parsed.pendingCredentialWrites),
+    pendingCredentialRemovals: Array.isArray(parsed.pendingCredentialRemovals) ? [...new Set(parsed.pendingCredentialRemovals.filter((id): id is string => typeof id === 'string' && (id === 'codex' || id === 'cursor' || id.startsWith('external-') && !!additionalProvider(id.slice(9)))))].slice(0, 64) : [],
     tokenProviders: Array.isArray(parsed.tokenProviders) ? (['codex', 'cursor'] as ProviderId[]).filter(id => (parsed.tokenProviders as unknown[]).includes(id)) : [],
     ignoredLocalProviders: Array.isArray(parsed.ignoredLocalProviders) ? providerIds.filter(id => (parsed.ignoredLocalProviders as unknown[]).includes(id)) : [],
     resetStyle: parsed.resetStyle === 'absolute' ? 'absolute' : 'relative',
@@ -98,10 +126,12 @@ export function settingsFromValue(value: unknown): Settings {
     compactOverview: parsed.compactOverview === true,
     expandedCards: overviewCardKeys(parsed.expandedCards),
     additionalProviderOrder: additionalProviderOrder(parsed.additionalProviderOrder),
+    trayPin: readTrayPin(parsed.trayPin),
     trayMetric: parsed.trayMetric === 'weekly' || parsed.trayMetric === 'lowest' ? parsed.trayMetric : 'session',
     trayProviders: parsed.trayProviders === 3 || parsed.trayProviders === 5 ? parsed.trayProviders : 1,
+    language: isLanguageSetting(parsed.language) ? parsed.language : 'system',
     profiles: Array.isArray(parsed.profiles) ? parsed.profiles.filter((row): row is AccountProfile => !!row && typeof row === 'object' && typeof row.key === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(row.key) && providerIds.includes(row.providerId) && typeof row.label === 'string' && row.label.trim().length > 0 && row.label.length <= 60 && typeof row.directory === 'string' && row.directory.trim().length > 0 && row.directory.length <= 1024).filter((row, index, rows) => rows.findIndex(other => other.key === row.key) === index).slice(0, 12).map(row => ({ ...row, paused: row.paused === true })) : [],
-    alerts: Array.isArray(parsed.alerts) ? parsed.alerts.filter((row): row is AlertRule => !!row && typeof row === 'object' && typeof row.key === 'string' && /^[a-zA-Z0-9_-]{1,80}$/.test(row.key) && providerIds.includes(row.providerId) && (row.providerId !== 'claude' || parsed.claudeLive === true) && typeof row.threshold === 'number' && Number.isFinite(row.threshold) && row.threshold >= 1 && row.threshold <= 100 && typeof row.enabled === 'boolean').filter((row, index, rows) => rows.findIndex(other => other.key === row.key) === index).slice(0, 12) : [],
+    alerts: alertRules(parsed.alerts, parsed.claudeLive === true),
     providerOrder: Array.isArray(parsed.providerOrder) ? [...new Set(parsed.providerOrder.filter((id): id is ProviderId => providerIds.includes(id as ProviderId))), ...providerIds.filter(id => !(parsed.providerOrder as unknown[]).includes(id))] : [...providerIds],
   };
 }
@@ -119,7 +149,7 @@ export function readSettings(): Settings {
 
 // Resets display preferences only. Consent, connections, hidden providers, local accounts and alerts are kept.
 export function resetPreferences(current: Settings): Settings {
-  return { ...defaults, enabled: [...current.enabled], providerOrder: [...defaults.providerOrder], legalVersion: current.legalVersion, claudeLive: current.claudeLive, liveProviders: current.liveProviders, tokenProviders: current.tokenProviders ?? [], ignoredLocalProviders: current.ignoredLocalProviders ?? [], profiles: current.profiles, alerts: current.alerts, additionalConnections: current.additionalConnections, panelShortcut: current.panelShortcut, notifications: current.notifications };
+  return { ...defaults, enabled: [...current.enabled], providerOrder: [...defaults.providerOrder], legalVersion: current.legalVersion, claudeLive: current.claudeLive, liveProviders: current.liveProviders, tokenProviders: current.tokenProviders ?? [], pendingCredentialRemovals: current.pendingCredentialRemovals, pendingCredentialWrites: current.pendingCredentialWrites, ignoredLocalProviders: current.ignoredLocalProviders ?? [], profiles: current.profiles, alerts: current.alerts, additionalConnections: current.additionalConnections, panelShortcut: current.panelShortcut, notifications: current.notifications, language: current.language };
 }
 
 export const localDate = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
@@ -147,5 +177,6 @@ export const dailySpend: Record<ProviderId, number[]> = {
   codex: [1.4, 2.1, 1.2, 2.5, 2.9, 2.2, 1.5, 2.5, 1.6, 2.8, 1.8, 2.2, 2.7, 3.14],
   cursor: [0.4, 0.6, 0.8, 0.6, 1.0, 0.8, 1.1, 0.4, 0.9, 0.7, 1.1, 0.5, 0.8, 1.02],
 };
-export function money(value: number) { return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(value); }
+// In the reader's own format: $4.26 in English, 4,26 $US in French, US$ 4,26 in Brazilian Portuguese.
+export function money(value: number, code = 'USD') { return currency(value, code); }
 export { countdown } from './format';

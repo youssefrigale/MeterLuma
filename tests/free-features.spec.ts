@@ -46,7 +46,8 @@ test('longer history changes the native request, recorded totals and exported da
   await bridge(page);
   await page.goto('/');
   await page.getByRole('button', { name: 'Settings', exact: true }).click();
-  await page.getByLabel('Recorded history window').selectOption('365');
+  await page.getByLabel('Recorded history window').click();
+  await page.getByRole('option', { name: '365 days', exact: true }).click();
   await page.getByRole('button', { name: 'Codex details' }).click();
   await expect(page.locator('.usage-history')).toContainText('Last 365 days');
   await expect(page.getByRole('img', { name: 'Recorded token usage over 365 days: 36,500 tokens' })).toBeVisible();
@@ -79,7 +80,8 @@ test('separate local accounts remain isolated and can be removed', async ({ page
   await expect(page.getByRole('article').filter({ hasText: 'Second personal account' })).toContainText('5% left');
   await expect(page.getByRole('article').filter({ hasText: 'Default profile' })).toContainText('75% left');
   await page.getByRole('button', { name: 'Codex details' }).click();
-  await page.getByLabel('Local account').selectOption({ label: 'Second personal account' });
+  await page.getByLabel('Local account').click();
+  await page.getByRole('option', { name: 'Second personal account', exact: true }).click();
   await expect(page.locator('.usage-history')).toContainText('second-profile-model');
   await expect(page.locator('.usage-history')).not.toContainText('default-profile-model');
   await page.getByRole('button', { name: 'Connections', exact: true }).click();

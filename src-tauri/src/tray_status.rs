@@ -28,8 +28,13 @@ pub struct TrayStatus {
 
 impl TrayStatus {
     pub fn title(&self) -> Result<String, String> {
+        self.localized_title(crate::i18n::text())
+    }
+
+    fn localized_title(&self, text: &crate::i18n::Text) -> Result<String, String> {
         let value = self.reading()?;
-        Ok(format!(" {}{value}{}", if self.demo { "Demo " } else { "" }, if self.cached { " (cached)" } else if self.warning { " ⚠" } else { "" }))
+        let prefix = if self.demo { format!("{} ", text.tray_demo) } else { String::new() };
+        Ok(format!(" {prefix}{value}{}", if self.cached { text.tray_cached } else if self.warning { " ⚠" } else { "" }))
     }
 
     /// A whole remaining percentage, or the provider's own amount when it reports no percentage.
@@ -233,7 +238,7 @@ fn strip_image(strip: &Strip) -> Result<objc2::rc::Retained<objc2_app_kit::NSIma
         *x += size.width.ceil();
     };
 
-    if strip.demo() { text(&mut pieces, &mut x, "Demo", 1.0); }
+    if strip.demo() { text(&mut pieces, &mut x, crate::i18n::text().tray_demo, 1.0); }
     for item in &strip.items {
         if !pieces.is_empty() { x += ITEM_GAP; }
         let alpha = if item.cached { CACHED_ALPHA } else { 1.0 };
@@ -291,6 +296,14 @@ mod tests {
     fn status(value: serde_json::Value) -> TrayStatus {
         let mut payload = json!({"cached":false,"demo":false}); payload.as_object_mut().unwrap().extend(value.as_object().unwrap().clone());
         serde_json::from_value(payload).unwrap()
+    }
+
+    #[test]
+    fn cached_titles_follow_the_chosen_language() {
+        use crate::i18n::{text_for, Language};
+        let item = status(json!({"provider":"codex","remaining":58,"cached":true}));
+        assert_eq!(item.localized_title(text_for(Language::Fr)).unwrap(), " 58% (en cache)");
+        assert_eq!(item.localized_title(text_for(Language::Ar)).unwrap(), " 58% (مخزّن مؤقتًا)");
     }
 
     #[test]

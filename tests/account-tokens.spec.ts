@@ -162,3 +162,47 @@ test('a token connection that finishes after another settings change keeps that 
   expect(saved).toMatchObject({ theme: 'light', liveProviders: ['codex', 'cursor'], tokenProviders: ['cursor'] });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });
+
+test('a working token is kept when switching to an unavailable local profile', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, liveProviders: ['cursor'], tokenProviders: ['cursor'] }, quotas: { cursor: quota } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.getByRole('button', { name: 'Replace Cursor token' }).click();
+  await page.getByRole('button', { name: 'Use profile and remove token' }).click();
+  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Your account token is still selected');
+  expect(await countCalls(page, 'forget_account_token')).toBe(0);
+  expect(await countCalls(page, 'read_usage_history')).toBe(0);
+});
+
+test('storage failure refuses token deletion while the original account remains selected', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, liveProviders: ['cursor'], tokenProviders: ['cursor'] }, quotas: { cursor: quota } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
+  await page.getByRole('button', { name: 'Disconnect Cursor', exact: true }).click();
+  await expect(page.locator('.quick-connections').getByRole('alert')).toContainText('settings could not be saved');
+  await expect(page.getByRole('button', { name: 'Disconnect Cursor', exact: true })).toBeVisible();
+  expect((await nativeCalls(page)).filter(call => call.command === 'finish_connection_change').map(call => call.args.saved)).toEqual([false]);
+  await page.reload();
+  await expect(page.getByRole('progressbar')).toBeVisible();
+});
+
+test('adding a custom profile keeps the working token until its explicit switch', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: ['codex'], liveProviders: ['codex'], tokenProviders: ['codex'] }, quotas: { codex: quota } });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await page.locator('.profile-accounts summary').click();
+  const accounts = page.locator('.profile-accounts');
+  await accounts.getByLabel('Account label').fill('Studio');
+  await accounts.getByLabel('Local profile directory').fill('/fixture/studio');
+  await accounts.getByRole('button', { name: 'Add local account' }).click();
+  await expect(accounts.getByText('Studio · Codex (paused)')).toBeVisible();
+  expect(await countCalls(page, 'forget_account_token')).toBe(0);
+  expect(await countCalls(page, 'read_usage_history')).toBe(0);
+  await accounts.getByRole('button', { name: 'Use profile and remove token' }).click();
+  await expect(accounts.getByText('Studio · Codex', { exact: true })).toBeVisible();
+  const settings = await page.evaluate(key => JSON.parse(localStorage.getItem(key)!), SETTINGS_KEY);
+  expect(settings.tokenProviders).toEqual([]);
+  expect(settings.profiles[0].paused).toBe(false);
+  expect(await countCalls(page, 'forget_account_token')).toBe(1);
+});

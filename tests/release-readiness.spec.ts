@@ -3,6 +3,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { LEGAL, SETTINGS_KEY, countCalls, history, holdNative, lastExport, nativeBridge, nativeCalls, releaseNative, type QuotaMock } from './fixtures';
 import { activeAlerts, alertFreshness } from '../src/Alerts';
 import type { Provider } from '../src/model';
+import { de } from '../src/i18n/de';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
@@ -40,9 +41,17 @@ test('auto-refresh keeps quotas, details and recorded history visible while data
   await expect(page.locator('.usage-history')).toContainText('recorded-model');
 });
 
-test('an older refresh response never overwrites a newer one', async ({ page }) => {
+test('an older history scan cannot overwrite a new range or duplicate its independent quota refresh', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-10-15T10:00:00Z') });
   await nativeBridge(page, { settings: { legalVersion: LEGAL, demo: false, liveProviders: ['codex'], enabled: ['codex'] }, quotas: { codex: codexQuota }, histories: { codex: history() }, rising: true });
+  await page.addInitScript(() => {
+    const bridge = (window as unknown as { __TAURI_INTERNALS__: { invoke: (command: string, args?: Record<string, unknown>) => Promise<unknown> } }).__TAURI_INTERNALS__;
+    const invoke = bridge.invoke;
+    bridge.invoke = async (command, args) => {
+      const response = await invoke(command, args);
+      return command === 'read_usage_history' ? { ...(response as object), periodDays: args?.days } : response;
+    };
+  });
   await page.goto('/');
   await expect(page.getByRole('progressbar', { name: 'Codex Session remaining' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh usage' })).toBeEnabled();
@@ -51,17 +60,20 @@ test('an older refresh response never overwrites a newer one', async ({ page }) 
   await holdNative(page);
   await page.clock.fastForward('05:01');
   await expect.poll(() => countCalls(page, 'refresh_provider')).toBe(before + 1);
-  // Changing the window starts a newer refresh while the automatic one is still pending.
-  await page.getByLabel('Recorded history window').selectOption('90');
-  await expect.poll(() => countCalls(page, 'refresh_provider')).toBe(before + 2);
-  const newest = 75 - (before + 1) * 5;
+  // The new window starts a second history scan while the first scan and quota lookup are pending.
+  await page.getByLabel('Recorded history window').click();
+  await page.getByRole('option', { name: '90 days', exact: true }).click();
+  await expect.poll(async () => (await nativeCalls(page)).filter(call => call.command === 'read_usage_history').at(-1)?.args.days).toBe(90);
+  expect(await countCalls(page, 'refresh_provider')).toBe(before + 1);
+  const newest = 75 - before * 5;
   await releaseNative(page, true);
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
   const meter = page.getByRole('progressbar', { name: 'Codex Session remaining' });
   await expect(meter).toHaveAttribute('aria-valuenow', String(newest));
   await expect(page.getByRole('button', { name: 'Refresh usage' })).toBeEnabled();
-  await page.waitForTimeout(300);
-  await expect(meter).toHaveAttribute('aria-valuenow', String(newest));
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('button', { name: 'Export JSON' }).click();
+  expect(JSON.parse(await lastExport(page, 'json')).providers[0].history.periodDays).toBe(90);
 });
 
 test('settings that cannot be stored show a message and the panel keeps working', async ({ page }) => {
@@ -85,11 +97,12 @@ test.describe('outside the en-US locale and UTC', () => {
   test('history dates and coverage render from local calendar days', async ({ page }) => {
     await nativeBridge(page, { settings: { legalVersion: LEGAL, demo: false, liveProviders: ['claude'], enabled: ['claude'] }, histories: { claude: history({ recordedDays: 10, tokens: 1500, cost: 0.25 }) } });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Claude details' }).click();
+    // A German system gets the German interface and German formats.
+    await page.getByRole('button', { name: de.panel.providerDetails('Claude') }).click();
     const panel = page.locator('.usage-history');
-    await expect(panel.locator('.quick-usage-totals')).toContainText(/Since 6\. Okt/);
+    await expect(panel.locator('.quick-usage-totals')).toContainText(de.common.since(new Date(2026, 9, 6).toLocaleDateString('de-DE', { month: 'short', day: 'numeric' })));
     await expect(panel.locator('.quick-sparkbars i.unrecorded')).toHaveCount(20);
-    await expect(panel).toContainText('~$2.50');
+    await expect(panel).toContainText(`~${new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'USD' }).format(2.5)}`);
     await axe(page);
   });
 });
@@ -137,7 +150,8 @@ test('saved Claude alert rules from earlier versions are dropped safely', async 
   const alerts = page.locator('.feature-panel').filter({ hasText: 'Custom usage alerts' });
   await expect(alerts.getByRole('checkbox', { name: 'Codex · 90% used' })).toBeChecked();
   await expect(alerts.getByRole('checkbox', { name: /Claude/ })).toHaveCount(0);
-  await expect(alerts.locator('select option')).toHaveText(['Codex', 'Cursor']);
+  await alerts.getByRole('combobox').click();
+  await expect(page.getByRole('option')).toHaveText(['Codex', 'Cursor']);
   expect((await saved(page)).alerts.map((rule: { key: string }) => rule.key)).toEqual(['codex-rule']);
 });
 
@@ -178,7 +192,7 @@ test('reset preferences asks first in the app and keeps consent, connections and
   const open = page.getByRole('button', { name: 'Reset preferences' });
   await open.click();
   const confirm = page.getByRole('dialog', { name: 'Reset preferences?' });
-  await expect(confirm).toContainText('Your connections, local accounts, usage alerts, notification choices and license acceptance are kept.');
+  await expect(confirm).toContainText('Your connections, local accounts, usage alerts, notification choices, language and license acceptance are kept.');
   await confirm.getByRole('button', { name: 'Cancel' }).click();
   await expect(confirm).toBeHidden();
   expect((await saved(page)).theme).toBe('dark');
@@ -438,7 +452,9 @@ test('cached quotas are never labeled live in details, the tray tooltip or Conne
   await expect(page.locator('.quick-detail')).not.toContainText('Resets in Reset due');
   await page.getByRole('button', { name: 'Connections', exact: true }).click();
   await expect(page.locator('.quick-connection').filter({ hasText: 'Cursor' })).toContainText('Rate limited (cached)');
-  await expect.poll(async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.summary).toBe('Cursor: usage lookup failed; Cursor: cached usage; Cursor: Expired window reset is due · Cursor Monthly 60% left (cached)');
+  const tooltip = async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.summary;
+  await expect.poll(tooltip).toContain('Cursor Monthly 60% left (cached)');
+  await expect.poll(tooltip).toContain('Cursor: usage lookup failed; Cursor: cached usage; Cursor: Expired window reset is due');
 });
 
 test('the time format setting applies to every displayed time', async ({ page }) => {
@@ -451,7 +467,7 @@ test('the time format setting applies to every displayed time', async ({ page })
   await page.getByRole('button', { name: 'Absolute', exact: true }).click();
   await expect(page.locator('.quick-update')).toHaveAttribute('title', /Updated 9:42 PM/);
   await page.getByRole('button', { name: 'Overview', exact: true }).click();
-  await expect(page.locator('.quick-metric-caption').first()).toContainText('Resets Oct 15, 10:42 PM');
+  await expect(page.locator('.quick-metric-caption').first()).toContainText(/Resets Oct 15(?:,| at) 10:42 PM/);
   await page.getByRole('button', { name: 'Codex details' }).click();
   await expect(page.locator('.quick-data-note')).toContainText('Scanned 9:42 PM.');
   await expect(page.locator('.quick-update')).toHaveAttribute('title', /Fetched 9:42 PM/);

@@ -2,7 +2,7 @@ import { isTauri } from '@tauri-apps/api/core';
 import type { Settings } from './model';
 import type { LiveResult } from './useLiveProviders';
 import { additionalProvider, type AdditionalResult } from './additional/model';
-import { APP_VERSION } from './format';
+import { APP_VERSION, BUILD_ID } from './format';
 import { recentLookupDiagnostics } from './lookupDiagnostics';
 
 function age(timestamp: number | undefined, now: number) {
@@ -33,7 +33,7 @@ function additionalStatus(connection: AdditionalResult, now: number) {
 export function diagnosticReport(settings: Settings, core: LiveResult[], additional: AdditionalResult[]) {
   const now = Date.now();
   return {
-    kind: 'MeterLumaDiagnostics', formatVersion: 1, appVersion: APP_VERSION, generatedAt: new Date(now).toISOString(),
+    kind: 'MeterLumaDiagnostics', formatVersion: 1, appVersion: APP_VERSION, buildId: BUILD_ID, generatedAt: new Date(now).toISOString(),
     runtime: isTauri() ? 'native' : 'web-preview', platform: /Mac/i.test(navigator.userAgent) ? 'macOS' : /Windows/i.test(navigator.userAgent) ? 'Windows' : 'other',
     scope: 'Local status and the last 20 frontend lookup attempts. No credentials, account labels, local paths, raw responses, quota values, token totals or balances.',
     timingScope: 'Elapsed frontend lookup time, including waiting. A native reader may continue after a frontend timeout. No native HTTP or process timing is inferred.',

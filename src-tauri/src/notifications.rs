@@ -2,7 +2,7 @@ use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Copy, Serialize, PartialEq, Debug)]
 #[serde(rename_all = "snake_case")]
-pub enum Permission { NotDetermined, Denied, Authorized, Provisional, #[cfg(not(target_os = "macos"))] Unsupported, Unavailable }
+pub enum Permission { #[cfg(target_os = "macos")] NotDetermined, Denied, Authorized, #[cfg(target_os = "macos")] Provisional, #[cfg(not(any(target_os = "macos", windows)))] Unsupported, Unavailable }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -25,14 +25,16 @@ fn notice_text(notice: &UsageNotice) -> Result<String, String> {
         "claude" => "Claude", "codex" => "Codex", "cursor" => "Cursor",
         id => &super::providers::additional::catalog::ready(id)?.name,
     };
+    // The panel sends the usage-window label already translated.
+    let text = crate::i18n::text();
     let message = match notice.kind {
-        NoticeKind::Low => "under 10% allowance left",
-        NoticeKind::Threshold => "your usage threshold was reached",
-        NoticeKind::PaceClose => "usage is close to the limit at the current pace",
-        NoticeKind::PaceRisk => "usage may reach the limit before reset at the current pace",
-        NoticeKind::Reset => "the allowance resets soon",
+        NoticeKind::Low => text.notice_low,
+        NoticeKind::Threshold => text.notice_threshold,
+        NoticeKind::PaceClose => text.notice_pace_close,
+        NoticeKind::PaceRisk => text.notice_pace_risk,
+        NoticeKind::Reset => text.notice_reset,
     };
-    Ok(format!("{name} · {}: {message}.", notice.metric_label))
+    Ok(crate::i18n::fill(text.notice, &[("name", name), ("label", &notice.metric_label), ("message", message)]))
 }
 
 #[tauri::command]
@@ -49,13 +51,14 @@ pub async fn request_notification_permission(window: tauri::WebviewWindow) -> Re
 #[tauri::command]
 pub async fn open_notification_settings() -> Result<(), String> {
     #[cfg(target_os = "macos")]
-    return tauri::async_runtime::spawn_blocking(|| {
-        let status = std::process::Command::new("/usr/bin/open").arg("x-apple.systempreferences:com.apple.Notifications-Settings.extension")
-            .stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null())
-            .status().map_err(|_| "System Settings could not be opened.")?;
-        if status.success() { Ok(()) } else { Err("System Settings could not be opened.".into()) }
-    }).await.map_err(|_| "System Settings could not be opened.".to_string())?;
-    #[cfg(not(target_os = "macos"))]
+    const SETTINGS: &str = "x-apple.systempreferences:com.apple.Notifications-Settings.extension";
+    #[cfg(windows)]
+    const SETTINGS: &str = "ms-settings:notifications";
+    #[cfg(any(target_os = "macos", windows))]
+    return tauri::async_runtime::spawn_blocking(|| crate::websites::open_system_uri(SETTINGS))
+        .await.map_err(|_| "System Settings could not be opened.".to_string())?
+        .map_err(|_| "System Settings could not be opened.".to_string());
+    #[cfg(not(any(target_os = "macos", windows)))]
     Err("Open notification settings through your operating system.".into())
 }
 
@@ -71,7 +74,48 @@ pub async fn queue_usage_notification(notices: Vec<UsageNotice>) -> Result<(), S
         .await.map_err(|_| "The usage notification could not be queued.".to_string())?
 }
 
-#[cfg(not(target_os = "macos"))]
+// NSIS puts this AppUserModelID on the Start menu shortcut. Windows uses it to
+// associate toast settings and delivery with the installed application.
+#[cfg(any(windows, test))]
+const TOAST_APP_ID: &str = "app.meterluma.desktop";
+
+#[cfg(windows)]
+mod platform {
+    use super::Permission;
+    use windows::core::HSTRING;
+    use windows::UI::Notifications::{NotificationSetting, ToastNotification, ToastNotificationManager, ToastNotifier, ToastTemplateType};
+
+    fn notifier() -> windows::core::Result<ToastNotifier> {
+        ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(super::TOAST_APP_ID))
+    }
+
+    pub fn permission() -> Result<Permission, String> {
+        Ok(match notifier().and_then(|notifier| notifier.Setting()) {
+            Ok(NotificationSetting::Enabled) => Permission::Authorized,
+            Ok(NotificationSetting::DisabledForApplication | NotificationSetting::DisabledForUser | NotificationSetting::DisabledByGroupPolicy) => Permission::Denied,
+            _ => Permission::Unavailable,
+        })
+    }
+
+    pub fn request_permission() -> Result<Permission, String> { permission() }
+    pub fn present_while_active() {}
+
+    fn show(body: &str) -> windows::core::Result<()> {
+        let document = ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)?;
+        let fields = document.GetElementsByTagName(&HSTRING::from("text"))?;
+        for (index, text) in [crate::i18n::text().notification_title, body].into_iter().enumerate() {
+            fields.Item(index as u32)?.AppendChild(&document.CreateTextNode(&HSTRING::from(text))?)?;
+        }
+        notifier()?.Show(&ToastNotification::CreateToastNotification(&document)?)
+    }
+
+    pub fn queue(_: &str, body: &str) -> Result<(), String> {
+        if permission()? != Permission::Authorized { return Err("Notifications are not allowed.".into()); }
+        show(body).map_err(|_| "The usage notification could not be queued.".into())
+    }
+}
+
+#[cfg(not(any(target_os = "macos", windows)))]
 mod platform {
     use super::Permission;
     pub fn permission() -> Result<Permission, String> { Ok(Permission::Unsupported) }
@@ -166,7 +210,7 @@ mod platform {
         if !matches!(permission()?, Permission::Authorized | Permission::Provisional) { return Err("Notifications are not allowed. Check Settings before trying again.".into()); }
         autoreleasepool(|_| {
             let content = UNMutableNotificationContent::new();
-            content.setTitle(&NSString::from_str("MeterLuma usage")); content.setBody(&NSString::from_str(body));
+            content.setTitle(&NSString::from_str(crate::i18n::text().notification_title)); content.setBody(&NSString::from_str(body));
             let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&NSString::from_str(identifier), &content, None);
             let (send, receive) = mpsc::channel();
             let callback = RcBlock::new(move |error: *mut NSError| { let _ = send.send(error.is_null()); });
@@ -207,6 +251,12 @@ mod tests {
         notice.metric_label = "Weekly".into(); notice.provider_id = "unknown".into(); assert!(notice_text(&notice).is_err());
         notice.provider_id = "codex".into(); notice.id = "z".repeat(64); assert!(notice_text(&notice).is_err());
         notice.id = "a".repeat(63); assert!(notice_text(&notice).is_err());
+    }
+
+    #[test]
+    fn windows_toast_identity_matches_the_installer_shortcut() {
+        let config: serde_json::Value = serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(config["identifier"].as_str(), Some(TOAST_APP_ID));
     }
 
     #[test]

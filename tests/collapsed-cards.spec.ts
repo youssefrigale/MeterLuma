@@ -113,7 +113,7 @@ test('collapsed additional cards preserve currency units and cached warnings, an
   await page.clock.setFixedTime(new Date(now.getTime() + 61_000));
   await page.getByRole('button', { name: /^Next update in \d+m, refresh now$/ }).click();
   await expect(page.getByRole('article', { name: 'Zed usage' }).getByRole('progressbar')).toHaveCount(0);
-  await expect(page.getByRole('article', { name: 'Zed usage' })).toContainText('Cached usage from');
+  await expect(page.getByRole('article', { name: 'Zed usage' })).toContainText('The cached reading has expired.');
   expect((await normalizedSettings(page)).expandedCards).toEqual([]);
 });
 

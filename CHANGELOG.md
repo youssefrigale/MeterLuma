@@ -1,20 +1,32 @@
 # Changelog
 
-## Unreleased
+## 0.1.4 (2026-11-30)
 
 ### Added
 
+- Overview lists accounts with 25% or less allowance remaining. Select an account to see its lowest live quota window and other provider details.
+- Pin a connected account and quota window in the Mac menu bar. The pin stays in place as you browse other providers.
+- Search and filter additional connections. Check the last attempt, successful reading and next check, or retry a single connection.
+- Create threshold alerts for additional providers that report quota percentages. The Windows desktop app can send opt-in native usage notifications.
+- Costs shows which models lack prices, their recorded token counts and each account’s coverage. Help and diagnostic reports identify the source build.
+- **Settings → Language**: MeterLuma now speaks French, Arabic, Spanish, Japanese, Brazilian Portuguese and German as well as English. **System language** (the default) follows the computer when MeterLuma has its language and otherwise stays in English. Arabic reads right to left. The panel, Settings, provider messages, usage alerts, the Mac menu, update and save dialogs all follow the choice. The language is kept by **Reset preferences** and is not part of the preference export file.
 - **Settings → Menu bar providers** (Mac): show up to 3 or 5 providers side by side in the menu bar, each with its logo and remaining allowance, in sidebar order. Providers without a menu-bar logo show their name; a low allowance carries ⚠, a cached reading is dimmed, and `+N` counts providers that did not fit. **One** (the default) keeps the single provider you have open.
 
 ### Fixed
 
+- Updated the bundled SQLite library and the Rust dependencies used for cookies and URL parsing to versions patched against published security advisories.
+- The Mac tooltip keeps the selected readings visible when several connections report warnings.
+- The Mac menu bar can load allowances while the panel stays closed. Cached readings expire on their own schedule, and starting a build from a checkout preserves an installed login item.
+- Provider cooldowns and history scans are scheduled independently. Manual checks bypass the recent-success cache while respecting the provider’s retry deadline.
+- Corrected Codex replay counts, Claude profile identity and rate-table estimates. Saving connection preferences, resetting display options and importing preferences now handle failed writes.
+- Money, dates and numbers follow your language and region: $4.26 in English, 4,26 $US in French, US$ 4,26 in Brazilian Portuguese. Amounts used to be written the US way everywhere, and Mac dates were always in US English.
 - The whole menu-bar item stays clickable when its reading gets wider; the click area used to keep the width it had when the icon was last replaced.
 
 - Claude Code sign-in renewal backs off after each unsuccessful attempt (1, 2, 5, 15, then 60 minutes) instead of starting a new session every poll, stops waiting as soon as the CLI exits, never makes other profiles wait, and is stopped when MeterLuma quits.
 - A renewed Claude, Cursor or Codex token for the same account keeps the provider's rate-limit deadline and cached reading, and is no longer reported as a changed sign-in. A different account is still never blocked by the previous account's limit.
 - **Refresh usage** no longer accepts a reading that started before the click.
 - A provider's Retry-After deadline is kept even when the saved account token cannot be re-read.
-- Sonnet 5.5 cache reads are valued at $0.20 per million tokens (was $0.10).
+- Sonnet 5.5 cache reads are valued at $0.10 per million tokens.
 - One oversized line in a local JSONL log no longer stops the scan of every later file.
 - Signed provider list: the list shipped with the app is the minimum version, so clearing the cache cannot reopen an older list; method-override, content and framing headers are refused; and the list check no longer holds up provider refreshes while it downloads.
 - Usage alerts appear on Mac while MeterLuma is the active app (for example with the panel open); macOS used to hide them.
@@ -32,11 +44,11 @@
 - Accessible names of the footer buttons begin with their visible text.
 
 - **Refresh usage** now reads Codex and Cursor again, including account-token connections, instead of returning a reading up to five minutes old. Using a banked Codex reset on the website now shows on the next manual refresh. Automatic polling still shares the brief cache, and rate-limit cooldowns still apply.
-- Dropdowns no longer render as glossy macOS popup buttons. Every dropdown now matches the text fields beside it in height, border and color, with a theme-aware chevron; its menu is still the native one. Form buttons share the same 36-point height, so labels and controls line up.
+- Dropdowns use the app’s own menus in both themes, with keyboard navigation and screen-reader support.
 
 ### Changed
 
-- Mac Settings keeps its 850-point height again and scrolls inside, instead of filling the whole screen. A 7 November change had removed the limit; the owner asked for it back.
+- Mac Settings requests an 850-point panel and scrolls inside when needed. The panel fits within the available display area.
 - Native tests run on every push to main and every pull request. Release builds compile without secrets, and only the bundling step can use the signing keys. Workflow actions are pinned to commit SHAs.
 - **About** has a compact header (logo beside the tagline), evenly ruled sections, and actions that share the text's left edge. Diagnostics export and refresh are equal-width buttons, and the version, license and affiliation notes are grouped with **View license** and **Reset preferences** at the end.
 

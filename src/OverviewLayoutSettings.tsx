@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { defaults, type Settings } from './model';
+import { m } from './i18n';
 
 type OverviewLayout = Pick<Settings, 'expandedCards' | 'providerOrder' | 'additionalProviderOrder' | 'trayMetric'>;
 
@@ -11,12 +12,12 @@ export function OverviewLayoutSettings({ settings, update }: { settings: Setting
     setStatus('');
     const before = { expandedCards: [...settings.expandedCards ?? []], providerOrder: [...settings.providerOrder], additionalProviderOrder: [...settings.additionalProviderOrder ?? []], trayMetric: settings.trayMetric };
     if (update({ expandedCards: [], providerOrder: [...defaults.providerOrder], additionalProviderOrder: [], trayMetric: 'session' })) {
-      setPrevious(before); setStatus('Overview cards collapsed, provider order and menu bar allowance restored.');
+      setPrevious(before); setStatus(m.settings.layout.restored);
     }
   }
   function undo() {
     setStatus('');
-    if (previous && update(previous)) { setPrevious(undefined); setStatus('Previous overview layout restored.'); }
+    if (previous && update(previous)) { setPrevious(undefined); setStatus(m.settings.layout.undone); }
   }
-  return <section><h2>Overview layout</h2><p>Overview cards start collapsed. Click a provider heading to expand or collapse its card. Meters, amounts and warnings stay visible; detail pages keep their full layout.</p><button className="quick-text-button" disabled={!changed} onClick={restore}>Restore overview layout</button><p>Collapses cards and resets provider order and the menu bar allowance. Keeps theme, visibility, spacing, refresh, alerts, notifications and connections.</p>{status && <p role="status">{status}</p>}{previous && <button className="quick-text-button" onClick={undo}>Undo overview layout reset</button>}</section>;
+  return <section><h2>{m.settings.layout.heading}</h2><p>{m.settings.layout.description}</p><button className="quick-text-button" disabled={!changed} onClick={restore}>{m.settings.layout.restore}</button><p>{m.settings.layout.restoreDescription}</p>{status && <p role="status">{status}</p>}{previous && <button className="quick-text-button" onClick={undo}>{m.settings.layout.undo}</button>}</section>;
 }

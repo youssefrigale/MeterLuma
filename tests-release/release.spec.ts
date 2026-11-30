@@ -81,7 +81,7 @@ test('release tray shows rate limiting and disables retries until the deadline',
   await expect(page.getByRole('checkbox', { name: 'Use sample data' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Help', exact: true }).click();
   await expect(page.locator('.quick-help')).toContainText(NOT_AFFILIATED);
-  await expect(page.locator('.quick-help')).toContainText(/MeterLuma v\d+\.\d+\.\d+\. Free for personal/);
+  await expect(page.locator('.quick-help')).toContainText(/MeterLuma v\d+\.\d+\.\d+ \([a-f0-9]{12}\)\. Free for personal/);
   await expect(page.locator('.quick-help')).not.toContainText(/Internal beta|prototype|development build/i);
   await page.reload();
   await page.getByRole('button', { name: 'Cursor details' }).click();

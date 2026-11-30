@@ -1,0 +1,202 @@
+import { num } from '../runtime';
+
+// The Settings page and what it controls: alerts, notifications, backups and diagnostics. Settings choice
+// buttons sit three or four to a row in a 360-point panel, so their labels must stay very short.
+export const settings = {
+  pin: {"heading": "Pin a menu bar meter", "account": "Account", "follow": "Follow current view", "meter": "Quota window"},
+  refresh: {
+    heading: 'Auto refresh',
+    description: 'Keep your allowances up to date.',
+    // Choice buttons: "5 min", "15 min", "30 min", "1 hour".
+    minutes: (minutes: number) => `${minutes} min`,
+    hour: '1 hour',
+  },
+  usageMode: { heading: 'Usage mode', description: 'Choose what the bars show.', left: 'Left', used: 'Used' },
+  trayMetric: {
+    heading: 'Menu bar allowance',
+    description: 'Choose which returned quota to show. Falls back to the first available window.',
+    // Choice buttons naming a usage window: the short session window, the weekly window, or whichever has the least left.
+    session: 'Session',
+    weekly: 'Weekly',
+    lowest: 'Lowest left',
+  },
+  trayProviders: {
+    heading: 'Menu bar providers',
+    description: 'Show the provider you have open, or several side by side in sidebar order. Cached readings appear dimmed.',
+    one: 'One',
+    // Choice buttons: "Up to 3", "Up to 5".
+    upTo: (count: number) => `Up to ${count}`,
+  },
+  projection: {
+    heading: 'Usage projection',
+    toggle: 'Show pace when the window duration is known',
+    description: 'A straight-line estimate from usage so far. Work patterns can change; this is not a promised allowance.',
+  },
+  spacing: { heading: 'Overview spacing', toggle: 'Compact overview', description: 'Keep the same readings with less space between providers and quota rows.' },
+  resetTimers: { heading: 'Reset timers', description: 'Countdown or a date and time.', relative: 'Relative', absolute: 'Absolute' },
+  timeFormat: {
+    heading: 'Time format',
+    auto: 'Auto',
+    // Choice buttons: "12-hour", "24-hour".
+    hours: (hours: '12' | '24') => `${hours}-hour`,
+  },
+  appearance: {
+    heading: 'Appearance',
+    description: 'System follows your device automatically.',
+    // Choice buttons, and the accessible name read for each.
+    system: 'System', light: 'Light', dark: 'Dark',
+    systemLabel: 'system theme', lightLabel: 'light theme', darkLabel: 'dark theme',
+  },
+  providers: {
+    heading: 'Providers',
+    description: 'Show, hide, and arrange your lineup.',
+    // name is a provider such as Codex.
+    moveUp: (name: string) => `Move ${name} up`,
+    moveDown: (name: string) => `Move ${name} down`,
+    manageConnections: 'Manage connections',
+    more: 'Additional connections are available under More providers.',
+  },
+  demo: { heading: 'Demo preview', toggle: 'Use sample data', description: 'Turn off to use your connected accounts.' },
+  startup: {
+    heading: 'Start at login',
+    toggle: 'Open MeterLuma when you log in',
+    description: "Enabled by default. Starts quietly in the menu bar. You can turn it off here; this computer's setting is excluded from preference imports.",
+    unavailable: 'The system login setting is unavailable. Try checking again.',
+    on: 'MeterLuma will start when you log in.',
+    off: 'Start at login turned off.',
+    unconfirmed: 'The system did not confirm the requested login setting.',
+    failed: 'The system login setting could not be changed. Check permissions and try again.',
+    checkAgain: 'Check login setting again',
+  },
+  shortcut: {
+    heading: 'Keyboard shortcut',
+    description: 'Open MeterLuma from any app. Uses Command on Mac and Ctrl on Windows. Starts off; occupied combinations stay with the other app.',
+    modifiers: 'Modifiers',
+    modifiersLabel: 'Shortcut modifiers',
+    letter: 'Letter',
+    letterLabel: 'Shortcut letter',
+    apply: 'Apply shortcut',
+    remove: 'Remove shortcut',
+    // shortcut is a key combination such as "Command / Ctrl+Shift+M".
+    active: (shortcut: string) => `Active: ${shortcut}`,
+    none: 'No keyboard shortcut is active.',
+    failed: 'The shortcut could not be changed. Try again.',
+    notSaved: 'The shortcut changed for this session, but could not be saved for next time.',
+  },
+  pinned: {
+    heading: 'Keep panel open',
+    toggle: 'Keep usage visible above other apps',
+    description: 'The panel stays open when focus moves to another app. Click the menu bar icon to hide it. Turns off when MeterLuma quits.',
+    unavailable: 'The panel setting is unavailable.',
+    failed: 'The panel setting could not be changed. Try again.',
+    checkAgain: 'Check panel setting again',
+  },
+  layout: {
+    heading: 'Overview layout',
+    description: 'Overview cards start collapsed. Click a provider heading to expand or collapse its card. Meters, amounts and warnings stay visible; detail pages keep their full layout.',
+    restore: 'Restore overview layout',
+    restoreDescription: 'Collapses cards and resets provider order and the menu bar allowance. Keeps theme, visibility, spacing, refresh, alerts, notifications and connections.',
+    restored: 'Overview cards collapsed, provider order and menu bar allowance restored.',
+    undone: 'Previous overview layout restored.',
+    undo: 'Undo overview layout reset',
+  },
+  alerts: {
+    // The in-app alert. name is a provider, optionally with " · account"; label is a usage window such as
+    // "Session"; percent is formatted without the % sign; threshold is the chosen percentage.
+    message: (name: string, label: string, percent: string, threshold: number) => `${name}: ${label} is ${percent}% used (alert at ${threshold}%).`,
+    region: 'Usage alerts',
+    dismiss: 'Dismiss',
+    // message is the alert text above.
+    dismissLabel: (message: string) => `Dismiss ${message}`,
+    heading: 'Custom usage alerts',
+    description: 'In-app alerts from fresh connected quotas while MeterLuma is running. Claude requires live usage access. Cached, expired, local-history and demo values do not trigger alerts.',
+    provider: 'Provider',
+    threshold: 'Alert at % used',
+    add: 'Add alert',
+    // A saved alert, for example "Codex · 80% used".
+    rule: (name: string, threshold: number) => `${name} · ${threshold}% used`,
+    removeLabel: (name: string, threshold: number) => `Remove ${name} ${threshold}% alert`,
+    remove: 'Remove',
+  },
+  notifications: {
+    heading: 'Desktop notifications',
+    toggle: 'Send usage notifications',
+    allowed: 'Allowed by the system.',
+    provisional: 'macOS allows quiet notifications.',
+    denied: 'Blocked in system notification settings.',
+    notDetermined: 'Enable to request permission from the system.',
+    checking: 'Checking notification settings…',
+    unavailable: "System notification settings are unavailable.",
+    unsupported: 'Available in the installed desktop app.',
+    // state is one of the six permission sentences above.
+    intro: (state: string) => `${state} Notices include the provider, quota name and event, without account labels. System focus modes and notification preferences control whether they appear.`,
+    low: 'Under 10% allowance left',
+    thresholds: 'Custom usage-alert thresholds',
+    pace: 'Pace gets close to or exceeds the limit',
+    remind: 'Remind me before reset',
+    remindLabel: 'Notification reset reminder',
+    off: 'Off',
+    details: 'Uses fresh live quotas while MeterLuma runs. Pace alerts need a known window and at least 5% elapsed; the first reading sets a baseline that survives restart. Up to three quotas share one notification per minute. Failed requests are not replayed automatically.',
+    deniedHelp: "Open notification settings, allow notifications for MeterLuma, then check again here.",
+    openSettings: 'Open System Settings',
+    checkAgain: 'Check notification settings again',
+    history: 'Notification history',
+    historyDescription: 'Stores up to 1,000 hashed event identifiers with expiry times, plus up to 512 coarse pace states. Clearing them allows current low-allowance, threshold and reset alerts to be requested again.',
+    clearHistory: 'Clear notification history',
+    notSaved: 'Notification preferences could not be saved. Try again.',
+    readFailed: 'system notification settings could not be read. Try checking again.',
+    notAllowed: 'Notifications are not allowed. Enable MeterLuma in system notification settings, then check again.',
+    requestFailed: 'Notification permission could not be requested. Check system settings and try again.',
+    // reason is an error sentence from the app.
+    paused: (reason: string) => `${reason} Notifications paused; clear history to retry failed alerts.`,
+    storageFailed: 'Notification history could not be read or saved. Notifications paused; free space or clear history, then retry.',
+    clearFailed: 'Notification history could not be cleared. Check available storage and try again.',
+    openFailed: 'Choose Notifications → MeterLuma in system settings.',
+  },
+  backup: {
+    heading: 'Settings backup',
+    description: 'Export or restore display preferences, including provider visibility and order. Connections, local accounts, alerts and consent stay on this device.',
+    export: 'Export preferences',
+    import: 'Import preferences',
+    fileLabel: 'Preferences file',
+    exported: 'Preferences exported.',
+    exportCancelled: 'Export cancelled.',
+    exportFailed: 'Preferences could not be saved. Try exporting again.',
+    importCancelled: 'Import cancelled.',
+    invalid: 'Choose a valid MeterLuma preferences JSON file, up to 64 KiB. No settings were changed.',
+    imported: 'Imported display preferences. Connections, alerts and consent were kept.',
+    undone: 'Previous display preferences restored.',
+    undo: 'Undo preference import',
+    title: 'Import display preferences?',
+    changes: 'These settings will change:',
+    unchanged: 'This file matches your current display preferences.',
+    kept: 'Your connections, local accounts, alerts and privacy choices are kept. No provider is connected by this import.',
+    apply: 'Apply preferences',
+    // Names of the imported settings, listed under "These settings will change:".
+    fields: {
+      theme: 'Appearance', remaining: 'Usage mode', refreshMinutes: 'Refresh interval', enabled: 'Provider visibility', resetStyle: 'Reset timers', timeFormat: 'Time format', providerOrder: 'Provider order', historyDays: 'History window', pacing: 'Usage projection', compactOverview: 'Overview spacing', trayMetric: 'Menu bar allowance',
+    },
+  },
+  diagnostics: {
+    heading: 'Diagnostics',
+    description: 'Check provider status and recent lookup timing. This report excludes credentials, account labels, local paths and usage values. It is saved locally and is never sent automatically.',
+    preview: 'Preview diagnostics',
+    export: 'Export diagnostics',
+    refresh: 'Refresh diagnostics',
+    clear: 'Clear diagnostic history',
+    saved: 'Diagnostics saved locally. Nothing was sent.',
+    exportCancelled: 'Export cancelled.',
+    exportFailed: 'Diagnostics could not be saved. Try exporting again.',
+    updated: 'Diagnostic snapshot updated.',
+    cleared: 'Recent diagnostic timing cleared from memory.',
+  },
+  reorder: {
+    // label is a provider name.
+    handle: (label: string) => `Reorder ${label}`,
+    hint: 'Drag to reorder, or focus and use Up / Down arrow keys',
+    // Screen-reader announcement after a move, for example "Cursor moved to position 1 of 3."
+    moved: (label: string, position: number, total: number) => `${label} moved to position ${num(position)} of ${num(total)}.`,
+    failed: 'The provider order could not be saved.',
+  },
+  panelResizeFailed: 'The panel could not be resized.',
+};

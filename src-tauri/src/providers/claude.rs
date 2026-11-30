@@ -54,7 +54,8 @@ pub fn account_id(root: &Path, default_profile: bool) -> Option<String> {
     #[derive(serde::Deserialize)]
     struct Account { #[serde(rename = "accountUuid")] id: Option<String> }
     const LIMIT: u64 = 16 * 1024 * 1024;
-    let path = if default_profile { dirs::home_dir()?.join(".claude.json") } else { root.join(".claude.json") };
+    let account_root = dirs::home_dir().filter(|home| default_profile && root == home.join(".claude"));
+    let path = account_root.as_deref().unwrap_or(root).join(".claude.json");
     let mut bytes = Vec::new();
     std::fs::File::open(path).ok()?.take(LIMIT + 1).read_to_end(&mut bytes).ok()?;
     if bytes.len() as u64 > LIMIT { return None; }
@@ -111,6 +112,10 @@ mod tests {
         let root = std::env::temp_dir().join(format!("meterluma-scoped-claude-{}-{}", std::process::id(), chrono::Utc::now().timestamp_nanos_opt().unwrap()));
         std::fs::create_dir_all(&root).unwrap();
         let path = root.join(".credentials.json");
+        std::fs::write(root.join(".claude.json"), r#"{"oauthAccount":{"accountUuid":"redirected-account"}}"#).unwrap();
+        for default_profile in [false, true] {
+            assert_eq!(account_id(&root, default_profile).as_deref(), Some("redirected-account"));
+        }
         let fresh = r#"{"claudeAiOauth":{"accessToken":"sk-ant-oat01-file-account","subscriptionType":"max","rateLimitTier":"default_claude_max_20x"}}"#;
         std::fs::write(&path, fresh).unwrap();
         #[cfg(unix)]

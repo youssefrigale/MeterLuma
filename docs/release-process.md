@@ -219,9 +219,18 @@ Hosts, POST bodies, credential placement, response mappers, local and CLI provid
 release. An entry that breaks any rule is ignored whole, and the rule tests fail on it before signing.
 
 To publish, edit `src/additional/provider-list.json`, increase `version`, and run `scripts/publish-provider-list.sh`.
-The script refuses a version that is not newer than the published one, runs the rule tests, signs the file and uploads
-`list.json` and `list.json.sig` with a five-minute cache. Apps pick it up within a day, or on their next check after a
-failure. To withdraw a patch, publish a higher version without it.
+Run one publication at a time. The script verifies the current signed list, requires a higher version, checks the
+candidate rules, then signs and verifies the candidate against the app’s public key. Before uploading, it saves both
+verified pairs in a private local directory under `artifacts/local/` and prints its path. It uploads the signature
+first, then the list, with a five-minute cache and checks both public downloads against the signed files.
+
+If either upload or the final readback is interrupted, keep the same checkout and the saved directory. Run the exact
+`--resume` command printed by the script. It verifies both saved pairs and compares
+the candidate with the checkout’s list and signature. It completes the missing writes when the remote files match the
+saved publication stage, or just checks the downloads if both files arrived. An unexpected remote list or signature
+stops recovery. Resolve any concurrent publication or delivery problem before retrying. Apps retain their last verified
+list while a pair is incomplete. To withdraw a patch, publish a higher version without it. To test interrupted
+publication locally, run `python3 tests/publish-provider-list.py` with Node.js and OpenSSL installed.
 
 ## Cutting a release
 

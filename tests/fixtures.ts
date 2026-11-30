@@ -28,6 +28,8 @@ export interface BridgeOptions {
   histories?: Partial<Record<'claude' | 'codex', ReturnType<typeof history>>>;
   additional?: Record<string, AdditionalMock>;
   additionalTokenError?: string;
+  interruptCredentialWrite?: 'before' | 'after';
+  generationError?: string;
   failResizeOnce?: boolean;
   malformedQuota?: boolean;
   tokenError?: string;
@@ -52,11 +54,31 @@ export async function nativeBridge(page: Page, options: BridgeOptions) {
     if (!localStorage.getItem('meterluma.settings.v2')) localStorage.setItem('meterluma.settings.v2', JSON.stringify(options.settings));
     const calls: { command: string; args: Record<string, unknown> }[] = [];
     const waiting: (() => void)[] = [];
+    const approvals = new Map<number, (saved: boolean) => void>();
+    let channelId = 0;
+    async function confirm(args: Record<string, unknown>, snapshot: unknown = null) {
+      const channel = args.ready as { onmessage: (question: { id: number; snapshot: unknown }) => void } | undefined;
+      if (!channel) return;
+      const id = ++channelId;
+      const approved = new Promise<boolean>(resolve => approvals.set(id, resolve));
+      channel.onmessage({ id, snapshot });
+      if (!await approved) throw 'connection_settings_unavailable';
+    }
+    async function saveCredential(args: Record<string, unknown>, snapshot?: unknown) {
+      await confirm(args, snapshot);
+      if (options.interruptCredentialWrite === 'before') await new Promise(() => {});
+      if (typeof args.generation === 'string') sessionStorage.setItem('mock-vault.' + args.providerId, args.generation);
+      if (options.interruptCredentialWrite === 'after') await new Promise(() => {});
+    }
     const snapshot = (id: string, quota: QuotaMock, step = 0) => ({ id, name: id === 'claude' ? 'Claude' : id === 'codex' ? 'Codex' : 'Cursor', plan: quota.plan ?? 'Subscription', codexAccount: quota.codexAccount, claudeExtraUsage: quota.claudeExtraUsage, color: '#d97757', initials: '', spendToday: null, fetchedAt: Date.now() - (quota.ageMs ?? 0), metrics: options.malformedQuota ? null : (quota.metrics ?? []).map(metric => ({ label: metric.label, usedPercent: metric.usedPercent + step * 5, periodMinutes: metric.periodMinutes, resetAt: metric.resetIn === null ? null : Date.now() + metric.resetIn })) });
     const state = window as unknown as { holdNative?: boolean; resizeNativePanel?: (height: number) => Promise<void>; preferenceImport?: string | null; startupEnabled?: boolean; panelPinned?: boolean };
     // Tests call holdNative() to keep later data requests pending until releaseNative().
-    Object.assign(window, { isTauri: true, nativeCalls: calls, preferenceImport: options.preferenceImport ?? null, startupEnabled: options.startupEnabled ?? false, panelPinned: false, holdNative: options.holdShortcut === true, releaseNative: (newestFirst = false) => { state.holdNative = false; const pending = waiting.splice(0); (newestFirst ? pending.reverse() : pending).forEach(resolve => resolve()); }, __TAURI_INTERNALS__: { invoke: async (command: string, args: Record<string, unknown> = {}) => {
+    Object.assign(window, { isTauri: true, nativeCalls: calls, preferenceImport: options.preferenceImport ?? null, startupEnabled: options.startupEnabled ?? false, panelPinned: false, holdNative: options.holdShortcut === true, releaseNative: (newestFirst = false) => { state.holdNative = false; const pending = waiting.splice(0); (newestFirst ? pending.reverse() : pending).forEach(resolve => resolve()); }, __TAURI_INTERNALS__: { transformCallback: () => ++channelId, invoke: async (command: string, args: Record<string, unknown> = {}) => {
       calls.push({ command, args });
+      if (command === 'saved_connection_matches' && options.generationError) throw options.generationError;
+      if (command === 'saved_connection_matches') return sessionStorage.getItem('mock-vault.' + String(args.connectionId).replace(/^external-/, '')) === args.generation;
+      if (command === 'finish_connection_change') { approvals.get(Number(args.id))?.(args.saved === true); approvals.delete(Number(args.id)); return; }
+      if (command === 'forget_account_token' || command === 'forget_additional_provider') await confirm(args);
       const id = String(args.providerId ?? '');
       if (command === 'discover_local_providers') return options.localProviders ?? [];
       const step = options.rising ? calls.filter(call => call.command === 'refresh_provider' && call.args.providerId === id).length - 1 : 0;
@@ -66,13 +88,16 @@ export async function nativeBridge(page: Page, options: BridgeOptions) {
         const provider = options.additional?.[id];
         if (!provider) throw 'Unexpected additional-provider request';
         if (provider.error !== undefined) throw typeof provider.error === 'object' ? { ...provider.error as object, ...(provider.retryIn ? { retryAt: Date.now() + provider.retryIn } : {}) } : provider.error;
-        return { id, name: id, plan: null, metrics: [], amounts: [], fetchedAt: Date.now(), cached: false, notice: null, ...provider };
+        const reading = { id, name: id, plan: null, metrics: [], amounts: [], fetchedAt: Date.now(), cached: false, notice: null, ...provider };
+        if (command === 'connect_additional_provider') await saveCredential(args, reading);
+        return reading;
       }
       if (command === 'forget_additional_provider' && options.forgetTokenError) throw options.forgetTokenError;
       if (command === 'connect_account_token') {
         if (options.tokenError) throw options.tokenError;
         const quota = (options.quotas as Record<string, QuotaMock | undefined> | undefined)?.[id];
         if (!quota) throw 'Unexpected token connection';
+        await saveCredential(args);
         return snapshot(id, quota);
       }
       if (command === 'forget_account_token' && options.forgetTokenError) throw options.forgetTokenError;
