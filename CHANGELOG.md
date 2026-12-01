@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.5 (2026-12-01)
+
+- Windows shows the selected provider logo and one remaining allowance percentage as a single taskbar control. Enable both MeterLuma tray entries and place the provider logo immediately to the left of the **MeterLuma %** slot. Cached readings carry a tilde.
+- The Windows usage popup no longer draws a white border around its panel. The macOS menu bar is unchanged.
+
 ## 0.1.4 (2026-11-30)
 
 ### Added

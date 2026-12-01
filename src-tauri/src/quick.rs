@@ -23,6 +23,9 @@ pub fn create(app: &tauri::App) -> tauri::Result<()> {
         .inner_size(360.0, DEFAULT_PANEL_HEIGHT)
         .decorations(false).resizable(false).visible(false).focused(false)
         .always_on_top(true).skip_taskbar(true).visible_on_all_workspaces(true);
+    // Windows' undecorated shadow reserves a non-client frame that shows as a white gutter.
+    #[cfg(target_os = "windows")]
+    let builder = builder.shadow(false);
     // This hidden webview also runs the menu-bar provider lookups and their retry timers.
     #[cfg(target_os = "macos")]
     let builder = builder.background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled);

@@ -10,18 +10,35 @@ mod quick;
 mod websites;
 mod placement;
 mod tray_status;
+#[cfg(windows)]
+mod windows_reading_icon;
+#[cfg(windows)]
+mod windows_tray_badge;
 mod usage_wake;
 mod i18n;
 
 use std::time::{Duration, SystemTime};
 use tauri::{
     menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
-    tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
+    tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
     Manager,
 };
 
 #[tauri::command]
 fn quit_app(app: tauri::AppHandle) { app.exit(0); }
+
+fn tray_interaction(tray: &TrayIcon, event: TrayIconEvent) {
+    match event {
+        TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } => quick::tray_click(tray.app_handle(), (position.x, position.y)),
+        // Windows only. The second press blurs and hides the panel, so a double click ends with it open.
+        TrayIconEvent::DoubleClick { button: MouseButton::Left, position, .. } => quick::open(tray.app_handle(), Some((position.x, position.y))),
+        _ => {}
+    }
+    #[cfg(windows)]
+    if matches!(event, TrayIconEvent::Click { .. } | TrayIconEvent::DoubleClick { .. }) {
+        windows_tray_badge::restack();
+    }
+}
 
 /// Tray menu items whose text follows the panel's language.
 struct TrayMenu { show: MenuItem<tauri::Wry>, update: MenuItem<tauri::Wry>, quit: MenuItem<tauri::Wry> }
@@ -52,18 +69,23 @@ fn tooltip(summary: &str, macos: bool) -> Result<String, &'static str> {
 }
 
 #[tauri::command]
-fn set_tray_summary(app: tauri::AppHandle, summary: String, status: Option<tray_status::TrayStatus>, items: Option<Vec<tray_status::TrayStatus>>, more: Option<u8>) -> Result<(), String> {
+fn set_tray_summary(app: tauri::AppHandle, summary: String, status: Option<tray_status::TrayStatus>, items: Option<Vec<tray_status::TrayStatus>>, more: Option<u8>, windows_icon: Option<Vec<u8>>) -> Result<(), String> {
     let text = tooltip(&summary, cfg!(target_os = "macos"))?;
     if let Some(status) = &status { status.title()?; }
-    // Several providers chosen for the macOS menu bar; the Windows notification area shows the icon only.
+    // The multi-provider strip is macOS-only. Windows shows the single selected percentage.
     let strip = tray_status::Strip::new(items.unwrap_or_default(), more.unwrap_or(0))?;
     let tray = app.tray_by_id("meterluma").ok_or("Tray is unavailable")?;
     #[cfg(target_os = "macos")]
     tray_status::update(&app, &tray, status.as_ref(), &strip)?;
     #[cfg(not(target_os = "macos"))]
     let _ = strip;
+    #[cfg(not(windows))]
+    let _ = windows_icon;
     tray.set_tooltip(Some(text))
-        .map_err(|_| "The tray tooltip could not be updated".into())
+        .map_err(|_| "The tray tooltip could not be updated")?;
+    #[cfg(windows)]
+    tray_status::update_windows(&app, &tray, status.as_ref(), windows_icon)?;
+    Ok(())
 }
 
 const UPDATE_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
@@ -223,13 +245,13 @@ pub fn run() {
                     "quit" => app.exit(0),
                     _ => {}
                 })
-                .on_tray_icon_event(|tray, event| match event {
-                    TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, position, .. } => quick::tray_click(tray.app_handle(), (position.x, position.y)),
-                    // Windows only. The second press blurs and hides the panel, so a double click ends with it open.
-                    TrayIconEvent::DoubleClick { button: MouseButton::Left, position, .. } => quick::open(tray.app_handle(), Some((position.x, position.y))),
-                    _ => {}
-                })
+                .on_tray_icon_event(tray_interaction)
                 .build(app)?;
+            #[cfg(windows)]
+            {
+                tray_status::reserve_windows_reading(app, &menu);
+                windows_tray_badge::start(app.handle(), &menu);
+            }
             // The hidden panel can publish its first reading as soon as its webview loads.
             quick::create(app)?;
             #[cfg(target_os = "macos")]

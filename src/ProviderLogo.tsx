@@ -7,14 +7,14 @@ import cursorOnLight from './assets/providers/cursor-on-light.svg';
 import cursorOnDark from './assets/providers/cursor-on-dark.svg';
 import type { ProviderId } from './model';
 
-const logos: Record<ProviderId, { light: string; dark?: string }> = {
+export const providerLogos: Record<ProviderId, { light: string; dark?: string }> = {
   claude: { light: claude },
   codex: { light: codexOnLight, dark: codexOnDark },
   cursor: { light: cursorOnLight, dark: cursorOnDark },
 };
 
 export function ProviderLogo({ id, size }: { id: ProviderId; size?: number }) {
-  const { light, dark } = logos[id];
+  const { light, dark } = providerLogos[id];
   const style = size ? { width: size, height: size } : undefined;
   const image = (src: string, variant?: 'light' | 'dark') => <img className="provider-brand" data-provider={id} data-variant={variant} src={src} alt="" aria-hidden="true" draggable={false} style={style}/>;
   return dark ? <>{image(light, 'light')}{image(dark, 'dark')}</> : image(light);

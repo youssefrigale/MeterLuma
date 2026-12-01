@@ -12,5 +12,12 @@
     "license": "Apache-2.0 WITH LLVM-exception; legacy LLVM notices retained",
     "source": "https://github.com/mstorsjo/llvm-mingw/releases/tag/20261006",
     "directory": "llvm-runtime"
+  },
+  {
+    "name": "Inter (Windows tray font)",
+    "version": "4.1",
+    "license": "OFL-1.1",
+    "source": "https://github.com/rsms/inter/releases/download/v4.1/Inter-4.1.zip",
+    "directory": "inter"
   }
 ]

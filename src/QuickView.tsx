@@ -38,6 +38,7 @@ import { notificationReadings } from './notificationPolicy';
 import { trayWarningReasons } from './trayWarnings';
 import { m, nativeText } from './i18n';
 import { useLanguage } from './useLanguage';
+import { windowsTrayIcon } from './windowsTrayIcon';
 
 type View = 'overview' | 'costs' | 'connections' | 'settings' | 'help' | ProviderId | `additional:${string}`;
 type Range = 'Today' | 'Yesterday' | '30 Days';
@@ -290,11 +291,23 @@ export default function QuickView() {
   }, [options]);
   useEffect(() => {
     if (!isTauri()) return;
-    const status = additionalTray && (additionalTrayMetric || additionalTrayValue) ? { provider: additionalTray.id, ...(additionalTrayMetric ? { remaining: wholeRemainingPercent(additionalTrayMetric.usedPercent) } : { value: additionalTrayValue }), cached: additionalTray.cached, demo: false, warning: trayWarning }
+    const currentStatus = additionalTray && (additionalTrayMetric || additionalTrayValue) ? { provider: additionalTray.id, ...(additionalTrayMetric ? { remaining: wholeRemainingPercent(additionalTrayMetric.usedPercent) } : { value: additionalTrayValue }), cached: additionalTray.cached, demo: false, warning: trayWarning }
       : trayProvider && trayRemaining !== undefined ? { provider: trayProvider.id, remaining: trayRemaining, cached: !!trayProvider.cached, demo: settings.demo, warning: trayWarning }
       : pendingTrayId ? { provider: pendingTrayId, value: '…', cached: false, demo: false, warning: false } : null;
+    const status: TrayItem | null = pinnedStatus ? JSON.parse(pinnedStatus) : currentStatus;
+    let current = true;
     // With several providers chosen, the menu bar draws the strip instead of the single status.
-    void invoke('set_tray_summary', { summary: menuSummary, status: pinnedStatus ? JSON.parse(pinnedStatus) : status, ...(trayStripKey ? JSON.parse(trayStripKey) : {}) }).catch(() => setMessage(m.panel.messages.menuBarFailed));
+    const strip: { items?: TrayItem[]; more?: number } = trayStripKey ? JSON.parse(trayStripKey) : {};
+    const send = (windowsIcon?: number[] | null) => {
+      if (!current) return;
+      void invoke('set_tray_summary', {
+        summary: menuSummary, status, ...strip, ...(windowsIcon === undefined ? {} : { windowsIcon }),
+      }).catch(() => { if (current) setMessage(m.panel.messages.menuBarFailed); });
+    };
+    if (!document.documentElement.classList.contains('native-windows')) send();
+    else if (!status) send(null);
+    else void windowsTrayIcon(status.provider).then(send);
+    return () => { current = false; };
   }, [menuSummary, trayProvider?.id, trayRemaining, trayProvider?.cached, additionalTray?.id, additionalTray?.cached, additionalTrayMetric?.usedPercent, additionalTrayValue, trayWarning, settings.demo, trayStripKey, pendingTrayId, pinnedStatus]);
 
   function updateSettings(update: SettingsUpdate) {

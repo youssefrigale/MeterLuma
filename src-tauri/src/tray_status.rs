@@ -31,6 +31,14 @@ impl TrayStatus {
         self.localized_title(crate::i18n::text())
     }
 
+    #[cfg(any(windows, test))]
+    pub fn windows_badge(&self) -> Option<String> {
+        let remaining = self.remaining.filter(|&remaining| remaining <= 100 && !self.demo)?;
+        Some(if self.cached { format!("~{remaining}%") }
+            else if self.warning { format!("{remaining}% ⚠") }
+            else { format!("{remaining}%") })
+    }
+
     fn localized_title(&self, text: &crate::i18n::Text) -> Result<String, String> {
         let value = self.reading()?;
         let prefix = if self.demo { format!("{} ", text.tray_demo) } else { String::new() };
@@ -99,6 +107,48 @@ impl Strip {
     pub fn shows_several(&self) -> bool { self.items.len() > 1 || self.more > 0 }
 
     fn demo(&self) -> bool { self.items.iter().any(|item| item.demo) }
+}
+
+#[cfg(windows)]
+pub const WINDOWS_READING_TRAY_ID: &str = "meterluma-reading";
+
+#[cfg(windows)]
+pub const WINDOWS_READING_TRAY_TITLE: &str = r"MeterLuma %";
+
+#[cfg(windows)]
+pub fn reserve_windows_reading(app: &tauri::App, menu: &tauri::menu::Menu<tauri::Wry>) {
+    // The shell owns the reserved slot and can promote or rearrange it normally.
+    // An all-zero alpha channel makes Windows fall back to the legacy icon mask.
+    let transparent = [0, 0, 0, 1].repeat(16 * 16);
+    let slot = tauri::tray::TrayIconBuilder::with_id(WINDOWS_READING_TRAY_ID)
+        .icon(tauri::image::Image::new_owned(transparent, 16, 16))
+        .tooltip(WINDOWS_READING_TRAY_TITLE)
+        .menu(menu)
+        .show_menu_on_left_click(false)
+        .on_tray_icon_event(crate::tray_interaction)
+        .build(app);
+    match slot.and_then(|slot| slot.set_visible(false)) {
+        Ok(()) => {}
+        Err(error) => eprintln!("Could not reserve the Windows tray reading slot: {error}"),
+    }
+}
+
+#[cfg(windows)]
+pub fn update_windows(app: &tauri::AppHandle, tray: &tauri::tray::TrayIcon, status: Option<&TrayStatus>, rgba: Option<Vec<u8>>) -> Result<(), String> {
+    const SIDE: u32 = 32;
+    let provider_icon = rgba
+        .filter(|pixels| status.is_some() && pixels.len() == (SIDE * SIDE * 4) as usize)
+        .map(|pixels| tauri::image::Image::new_owned(pixels, SIDE, SIDE));
+    let icon = provider_icon.or_else(|| app.default_window_icon().cloned()).ok_or("Application icon is missing")?;
+    // Change the glyph on the existing item so Windows keeps its location and menu.
+    tray.set_icon(Some(icon)).map_err(|_| "The menu-bar icon could not be updated")?;
+    let label = status.and_then(TrayStatus::windows_badge);
+    if let Some(slot) = app.tray_by_id(WINDOWS_READING_TRAY_ID) {
+        // This invisible shell item reserves room for the single merged control.
+        let _ = slot.set_visible(label.is_some());
+    }
+    crate::windows_tray_badge::update(app, label);
+    Ok(())
 }
 
 #[cfg(target_os = "macos")]
@@ -296,6 +346,21 @@ mod tests {
     fn status(value: serde_json::Value) -> TrayStatus {
         let mut payload = json!({"cached":false,"demo":false}); payload.as_object_mut().unwrap().extend(value.as_object().unwrap().clone());
         serde_json::from_value(payload).unwrap()
+    }
+
+    #[test]
+    fn windows_badge_distinguishes_cached_readings_and_skips_non_usage_values() {
+        for (fields, expected) in [
+            (json!({"remaining":100}), Some("100%")),
+            (json!({"remaining":0,"warning":true}), Some("0% ⚠")),
+            (json!({"remaining":12,"cached":true,"warning":true}), Some("~12%")),
+            (json!({"remaining":42,"demo":true}), None),
+            (json!({"value":"…"}), None),
+        ] {
+            let mut fields = fields;
+            fields["provider"] = json!("codex");
+            assert_eq!(status(fields).windows_badge().as_deref(), expected);
+        }
     }
 
     #[test]
