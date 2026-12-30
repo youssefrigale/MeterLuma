@@ -109,9 +109,19 @@ pub fn find(search: &Search) -> Option<PathBuf> {
     search.modules.iter().find_map(|modules| package(&modules.join("@openai/codex")))
 }
 
+// Finder launches do not inherit shell aliases. ChatGPT ships a native CLI alongside
+// its launcher script. Only use it if there is no standalone or package-manager CLI.
+fn bundled_cli(applications: &Path) -> Option<PathBuf> {
+    let binary = applications.join("ChatGPT.app/Contents/Resources/codex-cli/CodexCLI.app/Contents/MacOS/codex");
+    native(&binary).then_some(binary)
+}
+
 fn executable() -> Option<PathBuf> {
     let os = if cfg!(windows) { Os::Windows } else if cfg!(target_os = "macos") { Os::Mac } else { Os::Linux };
-    find(&search(os, cfg!(target_arch = "aarch64"), &|name| std::env::var_os(name), dirs::home_dir().as_deref()))
+    let home = dirs::home_dir();
+    let installed = find(&search(os, cfg!(target_arch = "aarch64"), &|name| std::env::var_os(name), home.as_deref()));
+    if installed.is_some() || os != Os::Mac { return installed; }
+    bundled_cli(Path::new("/Applications")).or_else(|| bundled_cli(&home?.join("Applications")))
 }
 
 struct Server(Child);
@@ -352,6 +362,19 @@ mod tests {
         assert_eq!(find(&fixture_search()), None, "a Node script is never launched without its native binary");
         let defaults = search(Os::Mac, true, &env(&[]), Some(&home.0));
         for folder in ["/opt/homebrew/bin", "/usr/local/bin"] { assert!(defaults.bins.contains(&PathBuf::from(folder)), "{folder}"); }
+    }
+
+    #[test]
+    fn chatgpt_fallback_uses_only_the_native_cli() {
+        let apps = fixture("chatgpt");
+        let resources = apps.0.join("ChatGPT.app/Contents/Resources/codex-cli");
+        file(&resources.join("bin/codex"), SCRIPT);
+        assert_eq!(bundled_cli(&apps.0), None);
+        let cli = resources.join("CodexCLI.app/Contents/MacOS/codex");
+        file(&cli, SCRIPT);
+        assert_eq!(bundled_cli(&apps.0), None);
+        file(&cli, NATIVE);
+        assert_eq!(bundled_cli(&apps.0), Some(cli));
     }
 
     #[test]

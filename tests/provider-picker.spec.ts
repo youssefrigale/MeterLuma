@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import catalog from '../src/additional/catalog.json' with { type: 'json' };
@@ -10,7 +11,7 @@ for (const theme of ['dark', 'light']) test(`${theme} provider picker keeps logo
   page.on('request', request => { if (request.url().startsWith('http') && !request.url().startsWith('http://127.0.0.1:')) externalRequests.push(request.url()); });
   await nativeBridge(page, { settings: { legalVersion: LEGAL, theme, liveProviders: [], enabled: [], additionalConnections: [{ id: 'deepseek', label: 'DeepSeek', enabled: true, consentVersion: 1 }] }, additional: { deepseek: { amounts: [{ label: 'Balance', value: 1, currency: 'USD', unit: '' }] } } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   const list = page.getByRole('list', { name: 'Additional providers', exact: true });
   const rows = list.locator(':scope > li');

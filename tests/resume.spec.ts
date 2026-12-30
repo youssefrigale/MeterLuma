@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import { LEGAL, countCalls, history, holdNative, nativeBridge, releaseNative } from './fixtures';
 
@@ -63,7 +64,7 @@ test('reopening cannot read providers before consent or after disconnect', async
   await gate.getByRole('button', { name: 'Agree and continue' }).click();
   await expect(page.getByRole('progressbar')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Refresh usage' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Disconnect Codex', exact: true }).click();
   const before = await countCalls(page, 'refresh_provider');
   await page.clock.setSystemTime(new Date(start.getTime() + 4 * 3_600_000));

@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { LEGAL, nativeBridge, nativeCalls, countCalls, SETTINGS_KEY } from './fixtures';
@@ -11,7 +12,7 @@ test('notifications require a separate opt-in, exclude account labels, group thr
   await page.setViewportSize({ width: 360, height: 660 });
   await page.clock.setFixedTime(now);
   await nativeBridge(page, { settings: { ...settings, profiles: [{ key: 'PRIVATE_PROFILE', providerId: 'codex', label: 'PRIVATE_ACCOUNT', directory: '/PRIVATE_PATH' }], alerts: [{ key: 'private_rule', providerId: 'codex', threshold: 80, enabled: true }] }, notificationPermission: 'authorized', quotas: { codex: { metrics: [{ label: 'Weekly', usedPercent: 95, resetIn: 3_600_000 }] } } });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   const section = page.getByRole('region', { name: 'Desktop notifications' });
   const enabled = section.getByRole('checkbox', { name: 'Send usage notifications', exact: true });
   await expect(enabled).toBeEnabled(); await expect(enabled).not.toBeChecked();
@@ -30,7 +31,7 @@ test('notifications require a separate opt-in, exclude account labels, group thr
   expect(stored).not.toMatch(/PRIVATE_|private_rule|Weekly|codex/);
   await page.getByRole('button', { name: /^Next update in \d+m, refresh now$/ }).click();
   expect(await countCalls(page, 'queue_usage_notification')).toBe(1);
-  await page.reload(); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.reload(); await navigate(page, 'Settings');
   await expect(enabled).toBeChecked(); await expect(page.getByRole('button', { name: 'Refresh usage', exact: true })).toBeEnabled();
   expect(await countCalls(page, 'queue_usage_notification')).toBe(0);
   await enabled.uncheck();
@@ -39,7 +40,7 @@ test('notifications require a separate opt-in, exclude account labels, group thr
 
 for (const permission of ['denied', 'unsupported', 'unavailable'] as const) test(`${permission} notification permission never enables the notification preference`, async ({ page }) => {
   await nativeBridge(page, { settings, notificationPermission: permission, requestedNotificationPermission: permission });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   const enabled = page.getByRole('checkbox', { name: 'Send usage notifications', exact: true });
   if (permission === 'denied') {
     await expect(enabled).toBeEnabled(); await enabled.click();
@@ -55,7 +56,7 @@ for (const permission of ['denied', 'unsupported', 'unavailable'] as const) test
 
 test('a permission prompt is requested only after the enable action, and a refusal keeps notifications off', async ({ page }) => {
   await nativeBridge(page, { settings, notificationPermission: 'not_determined', requestedNotificationPermission: 'denied' });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   expect(await countCalls(page, 'request_notification_permission')).toBe(0);
   const enabled = page.getByRole('checkbox', { name: 'Send usage notifications', exact: true });
   await expect(enabled).toBeEnabled(); await enabled.click();
@@ -66,7 +67,7 @@ test('a permission prompt is requested only after the enable action, and a refus
 test('invalid local history pauses notifications; clearing it explicitly allows another attempt', async ({ page }) => {
   await nativeBridge(page, { settings: { ...settings, notifications: preferences }, notificationPermission: 'authorized', quotas: { codex: { metrics: [{ label: 'Weekly', usedPercent: 95, resetIn: 3_600_000 }] } } });
   await page.addInitScript(key => localStorage.setItem(key, '{"corrupt":true}'), HISTORY);
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   await expect(page.getByText(/Notification history could not be read or saved/)).toBeVisible();
   expect(await countCalls(page, 'queue_usage_notification')).toBe(0);
   await page.getByText('Notification history', { exact: true }).click();
@@ -77,10 +78,10 @@ test('invalid local history pauses notifications; clearing it explicitly allows 
 test('a rejected OS request pauses delivery and its reserved attempt is not replayed after restart', async ({ page }) => {
   await page.clock.setFixedTime(now);
   await nativeBridge(page, { settings: { ...settings, notifications: preferences }, notificationPermission: 'authorized', notificationError: true, quotas: { codex: { metrics: [{ label: 'Weekly', usedPercent: 95, resetIn: 3_600_000 }] } } });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   await expect(page.getByText(/macOS did not accept the usage notification/)).toBeVisible();
   expect(await countCalls(page, 'queue_usage_notification')).toBe(1);
-  await page.reload(); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.reload(); await navigate(page, 'Settings');
   await expect(page.getByRole('checkbox', { name: 'Send usage notifications', exact: true })).toBeChecked();
   expect(await countCalls(page, 'queue_usage_notification')).toBe(0);
 });
@@ -197,7 +198,7 @@ test('a storage failure stops notification dispatch before an unrecorded attempt
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (name, contents) { if (name === key) throw new DOMException('Synthetic storage full', 'QuotaExceededError'); original.call(this, name, contents); };
   }, HISTORY);
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   await expect(page.getByText(/Notification history could not be read or saved/)).toBeVisible();
   expect(await countCalls(page, 'queue_usage_notification')).toBe(0);
 });
@@ -226,7 +227,7 @@ test('a paused, disconnected or token-suppressed connection cannot notify from i
 test('an unsuccessful notification toggle stays checked and its recovery message follows the interface language', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], notifications: { ...preferences, enabled: true } }, notificationPermission: 'authorized' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   const toggle = page.getByRole('checkbox', { name: 'Send usage notifications', exact: true });
   await expect(toggle).toBeEnabled();
   await page.evaluate(key => {

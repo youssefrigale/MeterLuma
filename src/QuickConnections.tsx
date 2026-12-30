@@ -77,7 +77,7 @@ export function QuickConnections({ settings, update, results, onTokenChange }: {
           <div className="quick-connection-title"><h2>{name}</h2>{id === 'cursor' && <UnofficialBadge/>}</div>
           <span className="quick-connection-state">{connectionState(id)}</span>
         </div>
-        <button className="quick-connection-action" aria-label={(connected ? m.connections.disconnectProvider : m.connections.connectProvider)(name)} onClick={() => { setError(''); if (connected) void disconnect(id); else setPending(id); }}>{connected ? m.connections.disconnect : m.connections.connect}</button>
+        <button className="quick-connection-action" data-connect={!connected} aria-label={(connected ? m.connections.disconnectProvider : m.connections.connectProvider)(name)} onClick={() => { setError(''); if (connected) void disconnect(id); else setPending(id); }}>{connected ? m.connections.disconnect : m.connections.connect}</button>
         {(id === 'claude' && isTauri() || connected && tokenProviders.includes(id)) && <div className="quick-connection-options">
           {id === 'claude' && isTauri() && <ClaudeUsageAccess settings={settings} update={update} onChange={() => onTokenChange('claude')}/>}
           {connected && tokenProviders.includes(id) && <button className="text-button" aria-label={m.connections.core.replaceTokenLabel(name)} onClick={() => { setError(''); setPending(id); }}>{m.connections.core.replaceToken}</button>}

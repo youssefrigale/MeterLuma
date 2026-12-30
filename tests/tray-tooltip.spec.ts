@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import { history, LEGAL, nativeBridge, nativeCalls } from './fixtures';
@@ -21,14 +22,14 @@ for (const mac of [true, false]) test(`${mac ? 'Mac' : 'Windows'} tooltip keeps 
   const claude = 'Claude Session 83% left (cached)';
   if (mac) {
     await expect.poll(summary).toBe(`${claude} · ${warnings} · Codex Weekly 27% left · Cursor Monthly 58% left`);
-    await page.getByRole('button', { name: 'Codex details' }).click();
+    await navigate(page, 'Codex details');
     await expect.poll(summary).toMatch(/^Codex Weekly 27% left · Claude: usage lookup failed; OpenCode Go \/ Go Plus: Unlock saved connection/);
   } else {
     await expect.poll(summary).toMatch(new RegExp(`^${warnings} · Claude Session 83% left`));
     expect((await summary()).length).toBeLessThanOrEqual(160);
     const claudeGlyph = (await tray())?.windowsIcon;
     expect(claudeGlyph).toHaveLength(32 * 32 * 4);
-    await page.getByRole('button', { name: 'Codex details' }).click();
+    await navigate(page, 'Codex details');
     await expect.poll(async () => (await tray())?.status).toMatchObject({ provider: 'codex', remaining: 27 });
     const codexGlyph = (await tray())?.windowsIcon as number[];
     expect(codexGlyph).toHaveLength(32 * 32 * 4);

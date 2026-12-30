@@ -12,7 +12,7 @@ export function UnpricedModels({ models, account }: { models: [string, number][]
   </details>;
 }
 
-export function UsageHistory({ history, providerId, timeFormat = 'auto' }: { history: History; providerId?: ProviderId; timeFormat?: Settings['timeFormat'] }) {
+export function UsageHistory({ history, providerId, view, timeFormat = 'auto' }: { history: History; providerId?: ProviderId; view: 'activity' | 'models'; timeFormat?: Settings['timeFormat'] }) {
   const period = history.periodDays ?? history.days.length;
   const range = coverage(history);
   const unrecorded = history.days.length - range.recorded.length;
@@ -39,12 +39,23 @@ export function UsageHistory({ history, providerId, timeFormat = 'auto' }: { his
   const unpriced = range.unpriced > 0 ? m.provider.history.excludesUnpriced(range.unpriced) : '';
   const scanned = m.provider.history.scanned(formatTime(history.scannedAt, timeFormat));
   const percentage = (value: number) => m.provider.history.share(range.total > 0 && value / range.total * 100 < 0.1 ? `<${num(0.1)}` : num(range.total > 0 ? value / range.total * 100 : 0, { maximumFractionDigits: 1 }));
-  return <section className="usage-history quick-activity" aria-label={m.provider.history.label}>
-    <dl className="quick-usage-totals">{rows.map(([label, text, title]) => <div key={label}><dt>{label}</dt><dd title={title}>{text}</dd></div>)}</dl>
+  const models = <section className="quick-models" aria-label={m.provider.history.models}><dl>{history.models.slice(0, 5).map(model => <div key={model.name}><dt title={model.name}>{model.name}</dt><dd title={m.provider.history.modelTokens(model.totalTokens)}>{percentage(model.totalTokens)}</dd></div>)}</dl>{!history.models.length && <p className="quick-info">{m.provider.history.noModels}</p>}{history.models.length > 5 && <details className="quick-more-models"><summary>{m.provider.history.moreModels(history.models.length - 5)}</summary><dl>{history.models.slice(5).map(model => <div key={model.name}><dt title={model.name}>{model.name}</dt><dd>{percentage(model.totalTokens)}</dd></div>)}</dl></details>}</section>;
+  const trend = <div className="quick-inline-trend"><h3>{m.provider.usageTrend}</h3><div className="quick-sparkbars" role="img" aria-label={chartLabel}>{bars}</div></div>;
+  const totals = <dl className="quick-usage-totals">{rows.map(([label, text, title]) => <div key={label}><dt>{label}</dt><dd title={title}>{text}</dd></div>)}</dl>;
+  const exclusions = <>
     {unpriced && <p className="quick-info quick-unpriced">{unpriced}</p>}
     <UnpricedModels models={range.unpricedModels}/>
-    <div className="quick-inline-trend"><h3>{m.provider.usageTrend}</h3><div className="quick-sparkbars" role="img" aria-label={chartLabel}>{bars}</div></div>
-    <section className="quick-models" aria-label={m.provider.history.models}><dl>{history.models.slice(0, 5).map(model => <div key={model.name}><dt title={model.name}>{model.name}</dt><dd title={m.provider.history.modelTokens(model.totalTokens)}>{percentage(model.totalTokens)}</dd></div>)}</dl>{!history.models.length && <p className="quick-info">{m.provider.history.noModels}</p>}{history.models.length > 5 && <details className="quick-more-models"><summary>{m.provider.history.moreModels(history.models.length - 5)}</summary><dl>{history.models.slice(5).map(model => <div key={model.name}><dt title={model.name}>{model.name}</dt><dd>{percentage(model.totalTokens)}</dd></div>)}</dl></details>}</section>
-    <details className="quick-data-note"><summary>{range.priced ? m.provider.history.estimatedThisDevice : m.provider.history.recordedThisDevice}{range.shorter ? ` · ${range.label}` : ''}{history.partial ? ` · ${m.provider.history.partial}` : ''}</summary><p>{sentences(m.provider.history.noteIntro, history.partial && m.provider.history.notePartial, unrecorded > 0 && m.provider.history.noteUnrecorded(unrecorded), providerId === 'claude' && m.provider.history.claudeRetention, m.provider.history.noteDollars, history.rateTableDate && m.provider.history.ratesUpdated(formatDay(history.rateTableDate, true)), providerId === 'codex' ? m.provider.history.noteCodexRates : m.provider.history.noteClaudeRates, m.provider.history.noteExcluded, providerId === 'claude' && m.provider.history.noteCacheWrites, m.provider.history.noteUnpriced, scanned)}</p></details>
+  </>;
+  const noteBody = <p>{sentences(m.provider.history.noteIntro, history.partial && m.provider.history.notePartial, unrecorded > 0 && m.provider.history.noteUnrecorded(unrecorded), providerId === 'claude' && m.provider.history.claudeRetention, m.provider.history.noteDollars, history.rateTableDate && m.provider.history.ratesUpdated(formatDay(history.rateTableDate, true)), providerId === 'codex' ? m.provider.history.noteCodexRates : m.provider.history.noteClaudeRates, m.provider.history.noteExcluded, providerId === 'claude' && m.provider.history.noteCacheWrites, m.provider.history.noteUnpriced, scanned)}</p>;
+  if (view === 'models') return <section className="usage-history" aria-label={m.provider.history.models}>{models}{trend}</section>;
+  const count = (day: UsageDay | null | undefined) => day ? short(day.totalTokens) : tokens(day);
+  const counts = [count(today), count(yesterday), range.start === null ? m.provider.history.noRecords : short(range.total)];
+  return <section className="usage-history" aria-label={m.provider.history.label}>
+    <dl className="dial-counts">{rows.map(([label,, title], index) =>
+      <div key={index}><dt>{index ? label : m.provider.dial.today}</dt><dd title={title}>{counts[index]}</dd></div>)}</dl>
+    <details className="dial-value"><summary>{range.priced ? m.panel.costs.estimatedValue : m.provider.history.recordedThisDevice}
+      {(history.partial || range.unpriced > 0) && <span>{m.provider.history.partial}</span>}</summary>
+      {range.priced && totals}{exclusions}{noteBody}
+    </details>
   </section>;
 }

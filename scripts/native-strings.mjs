@@ -14,7 +14,7 @@ const output = join(root, 'src/i18n/en/native.ts');
 // Header names, product and command names, and other single words that are never shown as prose.
 const skipped = new Set(['Accept', 'Authorization', 'Bearer', 'Content-Type', 'Cookie', 'GET', 'POST', 'User-Agent', 'MeterLuma', 'Claude', 'Codex', 'Cursor', 'Windows', 'macOS', 'OK', 'Origin', 'Referer', 'Connection', 'Host',
   // Keychain service names, IDE and tool product names, and modifier keys.
-  'Claude Code-credentials', 'Claude Code-credentials-', 'Cursor Safe Storage', 'Aqua', 'Rider', 'Writerside', 'Volta', 'Contents', 'Alt', 'Shift', 'Bearer ', 'Amp ']);
+  'Claude Code-credentials', 'Claude Code-credentials-', 'Cursor Safe Storage', 'Aqua', 'Rider', 'Writerside', 'Volta', 'Contents', 'Applications', 'Alt', 'Shift', 'Bearer ', 'Amp ']);
 // Messages for developers and logs rather than people using the panel.
 const logCall = /(eprintln!|println!|panic!|expect|unreachable!|debug_assert|assert(_eq|_ne)?!|log::\w+!|tracing::\w+!)\s*\(\s*$/;
 

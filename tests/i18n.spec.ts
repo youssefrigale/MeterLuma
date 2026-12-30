@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { nativeBridge, nativeCalls, LEGAL, SETTINGS_KEY } from './fixtures';
@@ -23,12 +24,12 @@ async function demo(page: Page, language?: Language) {
   await page.goto('/');
 }
 const open = (page: Page, catalog: Messages, view: typeof pages[number]) =>
-  page.locator('.quick-rail').getByRole('button', { name: view === 'overview' ? catalog.panel.pages.overview : catalog.panel.pages[view], exact: true }).click();
+  navigate(page, catalog.panel.pages[view]);
 
 test('the language picker lists every language under its own name and switches the panel, document and native app', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, demo: false } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   const picker = page.locator('.quick-language').getByRole('combobox');
   await picker.click();
   await expect(page.getByRole('option')).toHaveText(['System language (English)', ...languages.map(language => language.name)]);
@@ -89,9 +90,9 @@ test('money follows the chosen language instead of always using the US format', 
 test('Arabic mirrors the panel and keeps Western digits', async ({ page }) => {
   await demo(page, 'ar');
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const rail = await page.locator('.quick-rail').boundingBox();
-  const body = await page.locator('.quick-body').boundingBox();
-  expect(rail!.x).toBeGreaterThan(body!.x);
+  const switcher = await page.locator('.dial-switcher').boundingBox();
+  const refresh = await page.locator('.quick-refresh').boundingBox();
+  expect(switcher!.x).toBeGreaterThan(refresh!.x);
   await expect(page.locator('.quick-cost-summary strong')).toContainText('8.42');
   await expect(page.locator('.quick-providers')).not.toContainText(/[٠-٩]/);
 });
@@ -140,7 +141,7 @@ test('the native string list matches the native app and the provider catalog', (
 test('the language menu supports keyboard preview, cancellation, type-ahead and outside dismissal', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   const picker = page.locator('.quick-language').getByRole('combobox');
   await picker.focus();
   await picker.press('Enter');

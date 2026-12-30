@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import { LEGAL, nativeBridge, history } from './fixtures';
 
@@ -10,9 +11,10 @@ test('Claude extra usage distinguishes account spending and its currency from lo
   const extra = page.getByRole('region', { name: 'Claude extra usage' });
   await expect(extra).toContainText('€2.50'); await expect(extra).toContainText('€10.00');
   await expect(extra).toContainText('Spent'); await expect(extra).toContainText('Monthly limit');
-  await page.getByRole('button', { name: 'Claude details', exact: true }).click();
+  await navigate(page, 'Claude details');
+  await page.getByRole('tab', { name: 'Plan' }).click();
   await expect(extra).toContainText('Separate from token-value Costs.');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   await expect(page.getByRole('group', { name: 'Today estimated API value: $4.00', exact: true })).toBeVisible();
   await expect(page.locator('.quick-cost')).not.toContainText('€');
 });

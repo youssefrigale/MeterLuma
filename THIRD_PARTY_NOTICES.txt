@@ -57793,9 +57793,9 @@ DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-serde_json 1.0.154
+serde_json 1.0.157
 License expression: MIT OR Apache-2.0
-Source: https://crates.io/api/v1/crates/serde_json/1.0.154/download
+Source: https://crates.io/api/v1/crates/serde_json/1.0.157/download
 
 
 --- LICENSE-APACHE ---
@@ -93396,9 +93396,9 @@ ICU 1.8.1 to ICU 57.1 © 1995-2016 International Business Machines Corporation a
 
 
 ========================================================================
-zbus 5.19.0
+zbus 5.19.2
 License expression: MIT
-Source: https://crates.io/api/v1/crates/zbus/5.19.0/download
+Source: https://crates.io/api/v1/crates/zbus/5.19.2/download
 
 
 --- LICENSE ---
@@ -93432,9 +93432,9 @@ DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-zbus_macros 5.19.0
+zbus_macros 5.19.2
 License expression: MIT
-Source: https://crates.io/api/v1/crates/zbus_macros/5.19.0/download
+Source: https://crates.io/api/v1/crates/zbus_macros/5.19.2/download
 
 
 --- LICENSE ---
@@ -94284,9 +94284,9 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 
 ========================================================================
-zvariant 5.15.0
+zvariant 5.15.2
 License expression: MIT
-Source: https://crates.io/api/v1/crates/zvariant/5.15.0/download
+Source: https://crates.io/api/v1/crates/zvariant/5.15.2/download
 
 
 --- LICENSE ---
@@ -94356,9 +94356,9 @@ DEALINGS IN THE SOFTWARE.
 
 
 ========================================================================
-zvariant_utils 4.2.0
+zvariant_utils 4.2.1
 License expression: MIT
-Source: https://crates.io/api/v1/crates/zvariant_utils/4.2.0/download
+Source: https://crates.io/api/v1/crates/zvariant_utils/4.2.1/download
 
 
 --- LICENSE ---

@@ -2,6 +2,7 @@ import { num, plural } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  dial: { activity: "Aktivität", models: "Modelle", weekly: "Wochenlimit", options: (name: string) => `${name}-Optionen`, toggle: "Zwischen Verbrauch und Rest wechseln", today: "Tokens heute" },
   health: { short: "Verbindung", heading: "Verbindungsstatus", attempt: "Letzter Versuch", success: "Letzte erfolgreiche Abfrage", next: "Nächste Prüfung", refresh: "Diese Verbindung aktualisieren" },
   meter: {
     critical: 'Kontingent fast aufgebraucht',
@@ -46,7 +47,7 @@ export const provider: Messages['provider'] = {
     retryRefresh: 'Live-Limits nicht verfügbar. Versuchen Sie zu aktualisieren.',
     connect: 'Verbinden',
     waiting: 'Wartet',
-    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'Für Nutzungsabfragen gilt ein Rate-Limit. ' : ''}Kontingente zwischengespeichert um ${time}${retryIn ? `. Automatischer neuer Versuch in ${retryIn}` : limited ? '. Neuer Versuch erfolgt automatisch' : '. Aktualisierung nicht verfügbar'}.`,
+    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'Der Anbieter begrenzt die Nutzungsabfragen. ' : ''}Zuletzt aktualisiert um ${time}${retryIn ? `. Automatischer neuer Versuch in ${retryIn}` : limited ? '. Neuer Versuch erfolgt automatisch' : '. Aktualisierung nicht verfügbar'}.`,
     more: (count: number) => `Weitere Limits (${num(count)})`,
     lastChecked: (time: string) => `Zuletzt geprüft um ${time}`,
   },
@@ -119,7 +120,7 @@ export const provider: Messages['provider'] = {
     localSignIn: 'Lokale Codex-Anmeldung',
     cachedAt: 'Zwischengespeichert',
     updated: 'Aktualisiert',
-    note: 'Inklusive Nutzung, Credits und Resets stammen von Codex. Abrechnungsbeträge und Verlängerungsdaten werden nicht bereitgestellt. Der Token-Verlauf unten betrifft dieses Gerät. Sitzungen, die ausdrücklich mit einem anderen Modellanbieter gekennzeichnet sind, sind ausgeschlossen. Ältere Logs ohne Anbieter-Metadaten zeigen Gerätenutzung, keine verifizierte Abo-Abrechnung.',
+    note: 'Inklusive Nutzung, Credits und Resets stammen von Codex. Abrechnungsbeträge und Verlängerungsdaten werden nicht bereitgestellt. Der Token-Verlauf betrifft dieses Gerät. Sitzungen, die ausdrücklich mit einem anderen Modellanbieter gekennzeichnet sind, sind ausgeschlossen. Ältere Logs ohne Anbieter-Metadaten zeigen Gerätenutzung, keine verifizierte Abo-Abrechnung.',
   },
   claudeExtra: {
     label: 'Claude-Zusatznutzung',

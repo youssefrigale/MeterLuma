@@ -2,6 +2,7 @@ import { num } from '../runtime';
 import type { Messages } from '../en';
 
 export const settings: Messages['settings'] = {
+  groups: { general: 'Général', usage: 'Usage', providers: 'Services', tools: 'Outils' },
   pin: {"heading": "Épingler un quota dans la barre des menus", "account": "Compte", "follow": "Suivre la vue actuelle", "meter": "Période du quota"},
   refresh: {
     heading: 'Actualisation automatique',

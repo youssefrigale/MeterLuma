@@ -4,6 +4,7 @@ import type { Messages } from '../en';
 const tokenCount = (tokens: number) => plural(tokens, { one: `${num(tokens)} token`, many: `${num(tokens)} de tokens`, other: `${num(tokens)} tokens` });
 
 export const provider: Messages['provider'] = {
+  dial: { activity: "Activité", models: "Modèles", weekly: "Limite hebdomadaire", options: (name: string) => `Options de ${name}`, toggle: "Afficher la part utilisée ou restante", today: "Jetons aujourd’hui" },
   health: { short: "État", heading: "État de la connexion", attempt: "Dernière tentative", success: "Dernier relevé réussi", next: "Prochaine vérification", refresh: "Actualiser cette connexion" },
   meter: {
     critical: 'Quota presque épuisé',
@@ -48,7 +49,7 @@ export const provider: Messages['provider'] = {
     retryRefresh: 'Limites en direct indisponibles. Essayez d’actualiser.',
     connect: 'Se connecter',
     waiting: 'En attente',
-    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'Les vérifications d’utilisation sont limitées. ' : ''}Quotas en cache depuis ${time}${retryIn ? `. Nouvel essai automatique dans ${retryIn}` : limited ? '. Nouvel essai automatique' : '. Actualisation indisponible'}.`,
+    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'Le fournisseur limite les requêtes de suivi. ' : ''}Dernière mise à jour à ${time}${retryIn ? `. Nouvel essai automatique dans ${retryIn}` : limited ? '. Nouvel essai automatique' : '. Actualisation indisponible'}.`,
     more: (count: number) => `Autres limites (${num(count)})`,
     lastChecked: (time: string) => `Dernière vérification à ${time}`,
   },
@@ -121,7 +122,7 @@ export const provider: Messages['provider'] = {
     localSignIn: 'Connexion Codex locale',
     cachedAt: 'Mis en cache',
     updated: 'Mis à jour',
-    note: 'L’utilisation incluse, les crédits et les réinitialisations proviennent de Codex. Les frais facturés et les dates de renouvellement ne sont pas fournis. L’historique de tokens ci-dessous concerne cet appareil. Les sessions explicitement associées à un autre fournisseur de modèles sont exclues. Les anciens journaux sans métadonnées de fournisseur reflètent l’utilisation de l’appareil, et non une facturation d’abonnement vérifiée.',
+    note: 'L’utilisation incluse, les crédits et les réinitialisations proviennent de Codex. Les frais facturés et les dates de renouvellement ne sont pas fournis. L’historique de tokens concerne cet appareil. Les sessions explicitement associées à un autre fournisseur de modèles sont exclues. Les anciens journaux sans métadonnées de fournisseur reflètent l’utilisation de l’appareil, et non une facturation d’abonnement vérifiée.',
   },
   claudeExtra: {
     label: 'Utilisation supplémentaire Claude',

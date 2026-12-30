@@ -1,0 +1,97 @@
+@layer panel {
+  [data-theme='dark'] .dial-view {
+    --panel-bg: #19191b;
+    --panel-line: #ffffff17;
+    --panel-muted: #b7b7bc;
+    --panel-track: #45443f;
+    background: radial-gradient(ellipse 65% 225px at 50% 145px, #302e22, transparent 87%), linear-gradient(145deg, #212122, var(--panel-bg) 68%), var(--panel-bg);
+  }
+  .panel-top { flex: none; padding: 16px 20px 0; }
+  .panel-top .dial-switcher svg:first-child { color: var(--brand-text); }
+  .dial-view .quick-scroll { padding: 0 20px 13px; }
+  .dial-view .settings-top + .quick-scroll { padding-block-start: 16px; }
+  .dial-view .quick-header { min-height: 34px; gap: 4px; margin: 0 -6px 15px; }
+  .dial-view .quick-header h1 { font-size: 19px; letter-spacing: -.55px; overflow-wrap: anywhere; }
+  .dial-view .quick-plan { margin-inline-start: 4px; padding: 2px 7px; font-size: 11px; line-height: 16px; background: var(--panel-accent-bg); border-radius: 5px; }
+  .dial-view .quick-header button { display: flex; align-items: center; justify-content: center; border-radius: 7px; padding: 0; color: var(--panel-muted); min-width: 29px; height: 29px; }
+  .dial-view .quick-header .quick-refresh { margin-inline-start: auto; }
+  .dial-view .dial-switcher { gap: 2px; padding-inline: 3px; }
+  .dial-view .quick-header:has(.additional-logo) h1 { font-size: 17px; line-height: 1.2; text-wrap: balance; }
+  .dial-view .quick-header .quick-plan { flex-shrink: 0; max-width: 108px; }
+  .dial-view .quick-header button { flex-shrink: 0; }
+  .dial-switcher img { pointer-events: none; }
+  [data-theme='dark'] :is(.dial-switcher, .dial-navigation, .quick-provider-settings, .overview-logo, .quick-connection-logo, .quick-cost-legend) [data-provider='codex'] { display: none; }
+  [data-theme='dark'] :where(.dial-switcher, .dial-navigation button, .quick-provider-settings label, .overview-logo, .quick-connection-logo, .quick-cost-legend li):has([data-provider='codex'])::before { content: ''; width: 25px; height: 25px; background: #91b7ab; mask: url('./assets/providers/codex-on-dark.svg') center / 200% no-repeat; }
+  [data-theme='dark'] .overview-logo:has([data-provider='codex'])::before { width: 22px; height: 22px; }
+  [data-theme='dark'] .quick-cost-legend li:has([data-provider='codex'])::before { width: 20px; height: 20px; flex-shrink: 0; }
+  [data-theme='dark'] .quick-connection-logo:has([data-provider='codex'])::before { width: 28px; height: 28px; }
+  .dial-navigation, .dial-navigation .quick-rail-providers, .dial-navigation .quick-rail-bottom { display: grid; gap: 2px; margin: 0; overflow: visible; }
+  .dial-navigation .quick-rail-providers { overflow-y: auto; max-height: clamp(90px, 100dvh - 320px, 380px); }
+  .dial-navigation button { display: grid; grid-template-columns: 26px 1fr; text-align: start; align-items: center; justify-items: center; gap: 10px; min-height: 38px; border-radius: 8px; }
+  .dial-navigation button::after { content: attr(title); justify-self: start; overflow-wrap: anywhere; }
+  .dial-navigation .active, .dial-view button:is(:hover, :focus-visible), .dial-view summary:is(:hover, :focus-visible) { background-color: var(--panel-accent-bg); color: var(--panel-text); }
+  .quota-dial { position: relative; text-align: center; }
+  .dial-gauge { width: 184px; margin: 0 auto; position: relative; color: var(--panel-muted); }
+  .dial-gauge svg { width: 100%; display: block; }
+  .dial-arc { stroke: var(--brand-text); }
+  .quota-dial.is-cached .dial-arc { stroke: var(--panel-muted); }
+  .dial-number { position: absolute; inset-inline: 0; top: 50%; transform: translateY(-48%); display: grid; justify-items: center; font-size: 14px; text-transform: lowercase; line-height: 1.5; }
+  .dial-number strong { color: var(--panel-text); font-size: 42px; line-height: 1.12; letter-spacing: -2px; font-weight: 600; }
+  .dial-number .long { font-size: 31px; letter-spacing: -1px; }
+  .dial-toggle { position: absolute; top: 0; inset-inline: 0; margin: auto; width: 184px; height: 184px; border-radius: 50%; }
+  .quota-dial h3 { font-size: 14px; line-height: 20px; font-weight: 600; margin-block-start: -28px; position: relative; pointer-events: none; }
+  .quota-dial h3.quick-metric-title { justify-content: center; margin-bottom: 0; }
+  .dial-reset { display: flex; align-items: center; justify-content: center; gap: 5px; font-size: 13px; color: var(--brand-text); margin-top: 7px; line-height: 18px; position: relative; }
+  .dial-view .quick-metrics .quota-dial ~ .quick-metric { margin-top: 16px; }
+  .dial-view .quick-detail .quick-meter { height: 7px; }
+  .dial-view .quick-detail .quick-metric-title { margin-bottom: 6px; }
+  .dial-view .quick-detail .unofficial-note { margin: 15px 0 0; }
+  .provider-tabs { margin-top: 23px; }
+  .quick-detail:has(.quota-dial ~ .quick-metric) .provider-tabs { margin-top: 12px; }
+  .dial-view .quick-detail-caption { margin: 4px 0 0; }
+  .dial-view .quick-metrics:has(.quota-dial ~ .quick-metric) .dial-gauge,
+  .dial-view .quick-metrics:has(.quota-dial ~ .quick-metric) .dial-toggle { width: 158px; height: 158px; }
+  .dial-view .quick-metrics:has(.quota-dial ~ .quick-metric) .dial-number strong { font-size: 36px; }
+  .dial-view .quick-metrics:has(.quota-dial ~ .quick-metric) .dial-number .long { font-size: 26px; }
+  .dial-view .quick-metrics:has(.quota-dial ~ .quick-metric) .quota-dial h3 { margin-block-start: -22px; }
+  :is(.provider-tabs .quick-tabs, .settings-jumps, .quick-cost .quick-tabs) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; border-radius: 10px; gap: 3px; border: 1px solid var(--panel-line); margin-bottom: 11px; }
+  [data-theme='dark'] :is(.provider-tabs .quick-tabs, .settings-jumps, .quick-cost .quick-tabs) { background: #10101288; }
+  :is(.provider-tabs button[role=tab], .settings-jumps button, .quick-cost .quick-tabs button) { padding: 5px 1px; font-size: 12px; font-weight: 500; line-height: 17px; border-radius: 7px; }
+  :is(.provider-tabs button[aria-selected='true'], .settings-jumps button[aria-current], .quick-cost .quick-tabs button.selected) { color: var(--panel-text); background: var(--panel-card); box-shadow: inset 0 1px #ffffff12, 0 1px 2px #0003; }
+  [data-theme='dark'] :is(.provider-tabs button[aria-selected='true'], .settings-jumps button[aria-current], .quick-cost .quick-tabs button.selected) { background: #373739; }
+  .provider-tabs [role=tabpanel] { min-height: 133px; }
+  .provider-tabs .provider-plan { display: grid; margin: 0; }
+  .provider-plan > div { display: flex; justify-content: space-between; gap: 12px; }
+  .provider-plan dt { color: var(--panel-muted); }
+  .provider-plan dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+  .dial-view .provider-tabs .quick-statistics { margin-top: 0; }
+  .dial-view .dial-amount { display: grid; place-content: center; text-align: center; gap: 8px; min-height: 166px; color: var(--panel-muted); font-size: 14px; overflow-wrap: anywhere; }
+  .dial-view .dial-amount strong { color: var(--brand-text); font-size: 32px; letter-spacing: -1px; line-height: 1.2; font-weight: 600; }
+  .dial-view .quick-detail:has(.dial-amount) .provider-tabs [role=tabpanel] { min-height: 78px; }
+  .provider-tabs .quick-subscription { margin: 0; }
+  .dial-view .provider-tabs dl { gap: 0; }
+  .dial-view .provider-tabs dl > div { min-height: 31px; font-size: 13px; align-items: center; }
+  .dial-view .provider-tabs .quick-models dl > div { min-height: 26px; }
+  .dial-view .provider-tabs .quick-inline-trend { margin: 10px 0 0; }
+  .dial-view .provider-tabs .usage-history { margin: 0; }
+  .dial-value > p { color: var(--panel-muted); font-size: 11px; line-height: 1.5; }
+  .dial-view .provider-tabs dd { color: var(--panel-text); text-align: end; font-weight: 500; }
+  .dial-view .provider-tabs .quick-usage-totals dd { white-space: normal; }
+  .dial-view .provider-tabs .quick-data-note, .dial-view .provider-tabs .quick-data-note p { font-size: 11px; }
+  .dial-value, .dial-view .quick-subscription details { margin-top: 7px; border-top: 1px solid var(--panel-line); padding-top: 6px; }
+  .dial-value > summary, .dial-view .quick-subscription summary { display: flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 500; min-height: 35px; cursor: pointer; color: var(--panel-text); }
+  .dial-value > summary::-webkit-details-marker, .dial-view .quick-subscription summary::-webkit-details-marker { display: none; }
+  .dial-value > summary span { color: var(--panel-muted); font-size: 12px; font-weight: 400; margin-inline-start: auto; }
+  .dial-value > summary::after, .dial-view .quick-subscription summary::after { content: ''; width: 6px; height: 6px; border-inline-end: 1.5px solid var(--panel-muted); border-block-end: 1.5px solid var(--panel-muted); transform: rotate(-45deg); margin-inline-end: 4px; flex-shrink: 0; }
+  .dial-view summary:not(:has(span))::after { margin-inline-start: auto; }
+  [dir=rtl] .dial-value > summary::after, [dir=rtl] .dial-view .quick-subscription summary::after { transform: rotate(45deg); }
+  .dial-view details[open] > summary::after { transform: rotate(45deg); }
+  [dir=rtl] .dial-view details[open] > summary::after { transform: rotate(-45deg); }
+  .dial-view .quick-footer { min-height: 42px; padding: 8px 20px; font-size: 11px; }
+  .dial-view .quick-update { white-space: normal; }
+  .dial-view .quick-update[data-current=true]::before { content: ''; display: inline-block; border-radius: 50%; width: 6px; height: 6px; background: var(--green); margin-inline-end: 5px; vertical-align: 1px; }
+  .dial-view .quick-options { inset-inline-start: 16px; }
+  @media (prefers-reduced-motion: no-preference) {
+    .dial-arc { transition: stroke-dasharray .3s ease; }
+  }
+}

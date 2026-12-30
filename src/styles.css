@@ -1,4 +1,6 @@
 @import './quick.css';
+@import './dial.css';
+@import './settings.css';
 
 @layer base {
 /* Official provider logos, shown as supplied. Codex and Cursor have one file per background; show the one for the theme. */

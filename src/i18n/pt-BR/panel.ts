@@ -8,7 +8,7 @@ export const panel: Messages['panel'] = {
   providerDetails: (name: string) => `Detalhes de ${name}`,
   pages: { overview: 'Visão geral', costs: 'Custos', cost: 'Custo', connections: 'Conexões', settings: 'Configurações', help: 'Ajuda', about: 'Sobre o MeterLuma' },
   demo: 'Demo',
-  plan: { localHistory: 'Histórico local', cachedQuotas: 'Cotas em cache', reading: 'Lendo…', rateLimited: 'Limite de taxa', signIn: 'Fazer login', unavailable: 'Indisponível' },
+  plan: { localHistory: 'Histórico local', cachedQuotas: 'Última leitura', reading: 'Lendo…', rateLimited: 'Limite de taxa', signIn: 'Fazer login', unavailable: 'Indisponível' },
   refreshUsage: 'Atualizar uso',
   status: {
     sampleDataOnly: 'Somente dados de exemplo',

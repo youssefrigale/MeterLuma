@@ -4,6 +4,7 @@ import type { Messages } from '../en';
 const tokenCount = (count: number) => plural(count, { zero: `${num(count)} رمز`, one: 'رمز واحد', two: 'رمزان', few: `${num(count)} رموز`, many: `${num(count)} رمزًا`, other: `${num(count)} رمز` });
 
 export const provider: Messages['provider'] = {
+  dial: { activity: "النشاط", models: "النماذج", weekly: "الحد الأسبوعي", options: (name: string) => `خيارات ${name}`, toggle: "التبديل بين المستخدم والمتبقي", today: "رموز اليوم" },
   health: { short: "الحالة", heading: "حالة الاتصال", attempt: "آخر محاولة", success: "آخر قراءة ناجحة", next: "الفحص التالي", refresh: "تحديث هذا الاتصال" },
   meter: {
     critical: 'تبقّت حصة ضئيلة جدًا',
@@ -48,7 +49,7 @@ export const provider: Messages['provider'] = {
     retryRefresh: 'الحدود المباشرة غير متاحة. حاول التحديث.',
     connect: 'اتصال',
     waiting: 'في الانتظار',
-    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'عمليات التحقق من الاستخدام مقيّدة. ' : ''}حصص مخزّنة مؤقتًا من ${time}${retryIn ? `. إعادة المحاولة تلقائيًا خلال ${retryIn}` : limited ? '. ستُعاد المحاولة تلقائيًا' : '. التحديث غير متاح'}.`,
+    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'يقيّد المزوّد طلبات التحقق من الاستخدام. ' : ''}آخر تحديث عند ${time}${retryIn ? `. إعادة المحاولة تلقائيًا خلال ${retryIn}` : limited ? '. ستُعاد المحاولة تلقائيًا' : '. التحديث غير متاح'}.`,
     more: (count: number) => `حدود إضافية (${num(count)})`,
     lastChecked: (time: string) => `آخر تحقق ${time}`,
   },
@@ -135,7 +136,7 @@ export const provider: Messages['provider'] = {
     localSignIn: 'تسجيل دخول Codex المحلي',
     cachedAt: 'وقت التخزين المؤقت',
     updated: 'آخر تحديث',
-    note: 'يأتي الاستخدام المضمَّن والأرصدة وعمليات إعادة الضبط من Codex. لا تتوفر رسوم الفوترة ولا مواعيد التجديد. يغطي سجل الرموز أدناه هذا الجهاز. وتُستثنى الجلسات المعلَّمة صراحةً بمزوّد نماذج آخر. أما ملفات السجل الأقدم التي لا تتضمن بيانات وصفية عن المزوّد فتمثّل استخدام الجهاز، وليست فوترة اشتراك موثَّقة.',
+    note: 'يأتي الاستخدام المضمَّن والأرصدة وعمليات إعادة الضبط من Codex. لا تتوفر رسوم الفوترة ولا مواعيد التجديد. يغطي سجل الرموز هذا الجهاز. وتُستثنى الجلسات المعلَّمة صراحةً بمزوّد نماذج آخر. أما ملفات السجل الأقدم التي لا تتضمن بيانات وصفية عن المزوّد فتمثّل استخدام الجهاز، وليست فوترة اشتراك موثَّقة.',
   },
   claudeExtra: {
     label: 'الاستخدام الإضافي لـ Claude',

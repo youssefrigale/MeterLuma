@@ -18,7 +18,7 @@ fn ignores_tray_click(blurred: Option<Instant>, now: Instant) -> bool {
 }
 
 pub fn create(app: &tauri::App) -> tauri::Result<()> {
-    let builder = WebviewWindowBuilder::new(app, "quick", WebviewUrl::App("index.html".into()))
+    let builder = WebviewWindowBuilder::new(app, "quick", WebviewUrl::App("index.html#codex".into()))
         .title("MeterLuma")
         .inner_size(360.0, DEFAULT_PANEL_HEIGHT)
         .decorations(false).resizable(false).visible(false).focused(false)

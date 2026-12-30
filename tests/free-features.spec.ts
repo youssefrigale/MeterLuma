@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { activeAlerts } from '../src/Alerts';
@@ -45,13 +46,14 @@ test('native data stays unread until the user accepts license and privacy inform
 test('longer history changes the native request, recorded totals and exported data', async ({ page }) => {
   await bridge(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByLabel('Recorded history window').click();
   await page.getByRole('option', { name: '365 days', exact: true }).click();
-  await page.getByRole('button', { name: 'Codex details' }).click();
+  await navigate(page, 'Codex details');
   await expect(page.locator('.usage-history')).toContainText('Last 365 days');
+  await page.getByRole('tab', { name: 'Models' }).click();
   await expect(page.getByRole('img', { name: 'Recorded token usage over 365 days: 36,500 tokens' })).toBeVisible();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByRole('button', { name: 'Export JSON' }).click();
   const json = await page.evaluate(() => {
     const calls = (window as unknown as { featureCalls: { command: string; args: { format?: string; content?: string } }[] }).featureCalls;
@@ -68,39 +70,40 @@ test('longer history changes the native request, recorded totals and exported da
 test('separate local accounts remain isolated and can be removed', async ({ page }) => {
   await bridge(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('Multiple local accounts', { exact: true }).click();
   await page.getByLabel('Account label', { exact: true }).fill('Second personal account');
   await page.getByLabel('Local profile directory', { exact: true }).fill('C:/Users/example/.codex-second');
   await page.getByRole('button', { name: 'Add local account' }).click();
   await expect(page.getByRole('button', { name: 'Remove Second personal account' })).toBeVisible();
   await expect(page.locator('.quick-connection').filter({ hasText: 'Codex' })).toContainText('Connected');
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('article').filter({ hasText: 'Second personal account' })).toContainText('5% left');
   await expect(page.getByRole('article').filter({ hasText: 'Default profile' })).toContainText('75% left');
-  await page.getByRole('button', { name: 'Codex details' }).click();
+  await navigate(page, 'Codex details');
   await page.getByLabel('Local account').click();
   await page.getByRole('option', { name: 'Second personal account', exact: true }).click();
+  await page.getByRole('tab', { name: 'Models' }).click();
   await expect(page.locator('.usage-history')).toContainText('second-profile-model');
   await expect(page.locator('.usage-history')).not.toContainText('default-profile-model');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.locator('.profile-accounts summary').click();
   await page.getByRole('button', { name: 'Remove Second personal account' }).click();
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('article')).toHaveCount(1);
 });
 
 test('custom alert settings persist and warn on fresh quotas', async ({ page }) => {
   await bridge(page);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByLabel('Alert at % used').fill('20');
   await page.getByRole('button', { name: 'Add alert', exact: true }).click();
   await page.reload();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await expect(page.getByRole('checkbox', { name: 'Codex · 20% used' })).toBeChecked();
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   const alerts = page.getByRole('region', { name: 'Usage alerts' });
   await expect(alerts).toContainText('Session is 25% used (alert at 20%).');
   await alerts.getByRole('button', { name: /Dismiss/ }).click();

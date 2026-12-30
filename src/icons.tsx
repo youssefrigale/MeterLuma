@@ -5,10 +5,11 @@ import {
   RiSunLine, RiMoonClearLine, RiComputerLine, RiTimeLine, RiCheckLine,
   RiCloseLine, RiArrowRightSLine, RiSparkling2Line, RiDownload2Line,
   RiInformationLine, RiInformationFill, RiEyeLine, RiExternalLinkLine,
-  RiArrowUpSLine, RiArrowDownSLine, RiLogoutBoxRLine, RiDraggable,
+  RiArrowUpSLine, RiArrowDownSLine, RiLogoutBoxRLine, RiDraggable, RiMoreLine,
 } from '@remixicon/react';
 
 const icons = {
+  more: RiMoreLine,
   grid: RiLayoutGridLine,
   activity: RiBarChart2Line,
   link: RiLinksLine,

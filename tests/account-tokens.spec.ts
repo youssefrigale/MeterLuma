@@ -1,10 +1,11 @@
+import { navigate, openNavigation } from './navigation';
 import { test, expect } from '@playwright/test';
 import { LEGAL, SETTINGS_KEY, countCalls, holdNative, nativeBridge, nativeCalls, releaseNative } from './fixtures';
 
 const quota = { plan: 'Plus', metrics: [{ label: 'Session', usedPercent: 32, resetIn: 3_600_000 }] };
 const fixtureToken = 'synthetic-account-access-token';
 
-test('sidebar keeps active local profiles, excludes paused and token-suppressed profiles, and leaves a removed page', async ({ page, context }) => {
+test('switcher keeps active local profiles, excludes paused and token-suppressed profiles, and leaves a removed page', async ({ page, context }) => {
   await nativeBridge(page, { settings: {
     legalVersion: LEGAL, liveProviders: [], tokenProviders: ['cursor'],
     profiles: [
@@ -14,9 +15,10 @@ test('sidebar keeps active local profiles, excludes paused and token-suppressed 
     ],
   } });
   await page.goto('/');
+  await openNavigation(page);
   await expect(page.locator('.quick-rail-providers button')).toHaveCount(1);
-  await expect(page.getByRole('button', { name: 'Claude details', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Claude details', exact: true })).toBeVisible();
+  await navigate(page, 'Costs');
   await expect(page.getByRole('heading', { name: 'Cost', exact: true })).toBeVisible();
   const other = await context.newPage();
   await other.goto('/');
@@ -27,8 +29,9 @@ test('sidebar keeps active local profiles, excludes paused and token-suppressed 
     localStorage.setItem(key, JSON.stringify(settings));
   });
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
+  await openNavigation(page);
   await expect(page.locator('.quick-rail-providers button')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
 });
 
 test('updating local connections retains their selections and waits for renewed privacy consent', async ({ page }) => {
@@ -39,6 +42,7 @@ test('updating local connections retains their selections and waits for renewed 
   expect(await countCalls(page, 'refresh_provider')).toBe(0);
   await gate.getByRole('checkbox').check();
   await gate.getByRole('button', { name: 'Agree and continue' }).click();
+  await openNavigation(page);
   await expect(page.locator('.quick-rail-providers button')).toHaveCount(3);
   await expect.poll(() => countCalls(page, 'refresh_provider')).toBeGreaterThan(0);
   const settings = await page.evaluate(() => JSON.parse(localStorage.getItem('meterluma.settings.v2')!));
@@ -51,15 +55,16 @@ test('updating local connections retains their selections and waits for renewed 
 test('a supplied Codex token fetches limits without local history and never enters saved preferences', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: ['codex'] }, quotas: { codex: quota } });
   await page.goto('/');
+  await openNavigation(page);
   await expect(page.locator('.quick-rail-providers button')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Connect Codex', exact: true }).click();
   await page.getByText('Advanced: use an account token instead', { exact: true }).click();
   await page.getByLabel('Account access token', { exact: true }).fill(fixtureToken);
   await page.getByLabel('ChatGPT account ID (optional)').fill('fixture-account');
   await page.getByRole('button', { name: 'Connect with token', exact: true }).click();
   await expect(page.getByRole('dialog')).not.toBeVisible();
-  await page.getByRole('button', { name: 'Codex details', exact: true }).click();
+  await navigate(page, 'Codex details');
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '68');
   await expect(page.getByText('Connected with an account token.', { exact: false })).toBeVisible();
   const calls = await nativeCalls(page);
@@ -78,25 +83,26 @@ test('token mode pauses saved local profiles and disconnect never falls back to 
   await page.goto('/');
   await expect(page.getByRole('progressbar')).toBeVisible();
   expect(await countCalls(page, 'read_usage_history')).toBe(0);
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.locator('.profile-accounts summary').click();
   await expect(page.getByText(/Previous local account.*paused/)).toBeVisible();
   await page.getByRole('button', { name: 'Disconnect Codex', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Connect Codex', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Codex details', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
+  await openNavigation(page);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Codex details', exact: true })).toHaveCount(0);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
   expect(await countCalls(page, 'forget_account_token')).toBe(1);
   await page.reload();
   expect(await countCalls(page, 'read_usage_history')).toBe(0);
   expect((await nativeCalls(page)).filter(c => c.command === 'refresh_provider').every(c => c.args.tokenMode === true)).toBe(true);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
 
 test('a rejected token is cleared from the form without enabling a connection', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: ['cursor'] }, quotas: { cursor: quota }, tokenError: 'The account token has expired. Replace it in Connections.' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Connect Cursor', exact: true }).click();
   await page.getByText('Advanced: use an account token instead', { exact: true }).click();
   await page.getByLabel('Account access token', { exact: true }).fill(fixtureToken);
@@ -112,7 +118,7 @@ test('a rejected token is cleared from the form without enabling a connection', 
 test('an in-flight token check cannot be dismissed before it finishes', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: ['cursor'] }, quotas: { cursor: quota } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Connect Cursor', exact: true }).click();
   await holdNative(page);
   await page.getByText('Advanced: use an account token instead', { exact: true }).click();
@@ -131,7 +137,7 @@ test('an in-flight token check cannot be dismissed before it finishes', async ({
 test('failed removal keeps the connection selected and Claude has no token form', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: ['cursor', 'claude'], liveProviders: ['cursor'], tokenProviders: ['cursor'] }, quotas: { cursor: quota }, forgetTokenError: 'Storage unavailable.' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Disconnect Cursor', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('could not be removed');
   await expect(page.getByRole('button', { name: 'Disconnect Cursor', exact: true })).toBeVisible();
@@ -143,7 +149,7 @@ test('failed removal keeps the connection selected and Claude has no token form'
 test('a token connection that finishes after another settings change keeps that change', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: ['codex', 'cursor'], theme: 'dark' }, quotas: { codex: quota, cursor: quota } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Connect Cursor', exact: true }).click();
   await holdNative(page);
   await page.getByText('Advanced: use an account token instead', { exact: true }).click();
@@ -166,7 +172,7 @@ test('a token connection that finishes after another settings change keeps that 
 test('a working token is kept when switching to an unavailable local profile', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, liveProviders: ['cursor'], tokenProviders: ['cursor'] }, quotas: { cursor: quota } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Replace Cursor token' }).click();
   await page.getByRole('button', { name: 'Use profile and remove token' }).click();
   await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Your account token is still selected');
@@ -177,7 +183,7 @@ test('a working token is kept when switching to an unavailable local profile', a
 test('storage failure refuses token deletion while the original account remains selected', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, liveProviders: ['cursor'], tokenProviders: ['cursor'] }, quotas: { cursor: quota } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); }; });
   await page.getByRole('button', { name: 'Disconnect Cursor', exact: true }).click();
   await expect(page.locator('.quick-connections').getByRole('alert')).toContainText('settings could not be saved');
@@ -190,7 +196,7 @@ test('storage failure refuses token deletion while the original account remains 
 test('adding a custom profile keeps the working token until its explicit switch', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: ['codex'], liveProviders: ['codex'], tokenProviders: ['codex'] }, quotas: { codex: quota } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.locator('.profile-accounts summary').click();
   const accounts = page.locator('.profile-accounts');
   await accounts.getByLabel('Account label').fill('Studio');

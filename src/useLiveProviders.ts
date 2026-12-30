@@ -21,9 +21,7 @@ export function useLiveProviders(settings: Settings) {
   for (const { id, key, directory, tokenMode } of accounts) {
     if (hasQuotas(id, settings)) quotaJobs.set(key, {
       key: JSON.stringify([id, key, directory]), connection: key,
-      interval: value => id === 'claude' && value?.failure?.code !== 'rate_limited'
-        ? value?.provider?.metrics.some(metric => metric.label === 'Session' && metric.usedPercent >= 75 && metric.usedPercent < 100) ? 30_000 : 60_000
-        : interval,
+      interval: () => interval,
       async read(fresh) {
         try {
           const provider = await nativeLookup<Provider>('refresh_provider', { providerId: id, configDirectory: directory, forceRefresh: fresh, ...(id === 'claude' ? { claudeLive: true } : {}), ...(tokenMode ? { tokenMode: true } : {}) });

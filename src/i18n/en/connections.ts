@@ -45,7 +45,7 @@ export const connections = {
     connectDetail: {
       claude: 'Claude quotas are not shown. Days older than Claude Code keeps its logs (30 days by default) are marked as not recorded.',
       codex: 'MeterLuma asks the installed official Codex CLI app-server for your limits and reads recorded token counts from local Codex session logs. No token is copied into settings or sent to MeterLuma servers.',
-      cursor: 'MeterLuma reads your existing Cursor sign-in in the native process and sends it only to Cursor to fetch your monthly allowance. No token is copied into settings or sent to MeterLuma servers. Cached quotas keep their original fetch time.',
+      cursor: 'MeterLuma reads your existing Cursor sign-in in the native process and sends it only to Cursor to fetch your monthly allowance. No token is copied into settings or sent to MeterLuma servers. Saved readings show when they were last updated.',
     },
     // A row's status line under the provider name.
     state: {
@@ -55,8 +55,8 @@ export const connections = {
       localHistory: 'Connected · local history',
       readingLocalHistory: 'Reading local history…',
       localProfile: 'Local profile selected',
-      rateLimitedCached: 'Rate limited (cached)',
-      cachedQuotas: 'Cached quotas',
+      rateLimitedCached: 'Last known usage · Checks limited',
+      cachedQuotas: 'Last known usage',
       connectedWithToken: 'Connected with account token',
       connected: 'Connected',
       readingLimits: 'Reading subscription limits...',

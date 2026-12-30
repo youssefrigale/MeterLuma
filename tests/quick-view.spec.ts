@@ -1,3 +1,4 @@
+import { navigate, openNavigation } from './navigation';
 import { test, expect } from '@playwright/test';
 
 
@@ -31,7 +32,7 @@ test('tray panel exposes costs, remaining limits, a fixed Options footer and Con
 
 test('cost tabs recalculate samples and Options supports keyboard navigation to Settings', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   await page.getByRole('group', { name: 'Cost date range' }).getByRole('button', { name: 'Yesterday', exact: true }).click();
   await expect(page.getByRole('group', { name: 'Yesterday simulated costs: $5.90' })).toBeVisible();
   await page.getByRole('button', { name: '30 Days', exact: true }).click();
@@ -62,56 +63,62 @@ test('cost tabs recalculate samples and Options supports keyboard navigation to 
 test('live tray panel hides Costs until a provider is chosen', async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('meterluma.settings.v2', JSON.stringify({ demo: false })));
   await page.goto('/');
-  await expect(page.getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
+  await openNavigation(page);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('img')).toHaveCount(0);
   await expect(page.getByRole('article')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await page.getByRole('button', { name: 'Choose providers' }).click();
   await expect(page.getByRole('heading', { name: 'Connections', exact: true })).toBeVisible();
 });
 
-test('provider sidebar isolates details and settings change bars, timers, order and visibility persistently', async ({ page }) => {
+test('provider switcher isolates details and settings change bars, timers, order and visibility persistently', async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 660 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Claude details' }).click();
+  await navigate(page, 'Claude details');
   await expect(page.getByRole('article')).toHaveCount(1);
   await expect(page.getByRole('heading', { name: 'Claude', exact: true })).toBeVisible();
   await expect(page.locator('.quick-statistics')).toContainText('$4.26');
+  await page.getByRole('tab', { name: 'Models' }).click();
   await expect(page.getByRole('img', { name: 'Claude simulated spending over 14 days' })).toBeVisible();
   await expect(page.locator('.quick-models')).toContainText('Illustrative');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByRole('button', { name: 'Used', exact: true }).click();
   await page.getByRole('button', { name: 'Absolute', exact: true }).click();
   await page.getByRole('button', { name: '24-hour', exact: true }).click();
   await page.getByRole('button', { name: '30 min', exact: true }).click();
   await page.getByRole('button', { name: 'Move Codex up' }).click();
   await page.getByRole('checkbox', { name: 'Cursor', exact: true }).uncheck();
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('article')).toHaveCount(2);
   await expect(page.getByRole('article').first()).toContainText('Codex');
   await expect(page.getByRole('progressbar', { name: 'Codex Session used' })).toHaveAttribute('aria-valuenow', '22');
   await expect(page.locator('.quick-metric-caption').first()).not.toContainText('Resets in');
-  await expect(page.getByRole('button', { name: 'Cursor details' })).toHaveCount(0);
+  await openNavigation(page);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Cursor details', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.reload();
   await expect(page.getByRole('article').first()).toContainText('Codex');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await expect(page.getByRole('button', { name: '30 min', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.getByRole('button', { name: 'Used', exact: true })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('disabled selected provider returns to overview and leaving demo hides unconnected providers', async ({ page, context }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Cursor details' }).click();
+  await navigate(page, 'Cursor details');
   // Settings saved elsewhere (another copy of the panel here) reach the open panel.
   const other = await context.newPage();
   await other.goto('/');
-  await other.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(other, 'Settings');
   await other.getByRole('checkbox', { name: 'Cursor', exact: true }).uncheck();
   await expect(page.getByRole('heading', { name: 'Overview', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByRole('checkbox', { name: 'Use sample data' }).uncheck();
+  await page.getByRole('button', { name: 'Panel navigation' }).click();
   await expect(page.locator('.quick-rail-providers button')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('button', { name: 'Choose providers', exact: true })).toBeVisible();
   await expect(page.locator('.quick-statistics, .quick-models, .quick-sparkbars')).toHaveCount(0);
 });

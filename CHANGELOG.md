@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6 (2026-12-30)
+
+- Switch between providers, Overview, Costs, Connections, Help and Settings from the top-left menu. Select a logo on Overview to open that account.
+- Check your quota on the new dial. Select the percentage to switch between used and remaining. Activity, Models and Plan group the available details.
+- Jump between General, Usage, Providers and Tools in Settings.
+- On Windows, hovering over the provider logo or percentage highlights the combined tray control.
+- On Mac, MeterLuma can also find the Codex CLI bundled with ChatGPT. Claude usage checks respect longer retry delays and wait at least five minutes after a rate limit.
+
 ## 0.1.5 (2026-12-01)
 
 - Windows shows the selected provider logo and one remaining allowance percentage as a single taskbar control. Enable both MeterLuma tray entries and place the provider logo immediately to the left of the **MeterLuma %** slot. Cached readings carry a tilde.

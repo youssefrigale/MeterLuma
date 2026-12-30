@@ -1,3 +1,4 @@
+import { navigate, openNavigation } from './navigation';
 import { test, expect } from '@playwright/test';
 import { LEGAL, SETTINGS_KEY, nativeBridge, nativeCalls, countCalls } from './fixtures';
 import catalog from '../src/additional/catalog.json' with { type: 'json' };
@@ -5,10 +6,44 @@ import catalog from '../src/additional/catalog.json' with { type: 'json' };
 const balance = { amounts: [{ label: 'Balance', value: 8.76, currency: 'CNY', unit: '' }] };
 const connection = (id: string) => ({ id, label: id, enabled: true, consentVersion: 1 });
 
+test('Settings hides and restores OpenCode without disconnecting it', async ({ page }) => {
+  const name = 'OpenCode Go / Go Plus';
+  await nativeBridge(page, {
+    settings: { legalVersion: LEGAL, enabled: ['claude', 'codex'], liveProviders: ['claude', 'codex'], additionalConnections: [connection('opencode')] },
+    additional: { opencode: { metrics: [{ label: 'Weekly', usedPercent: 20, resetAt: Date.now() + 3_600_000 }] } },
+  });
+  await page.goto('/');
+  const openCode = page.locator('.dial-navigation').getByRole('button', { name: `${name} details`, exact: true });
+  const checkbox = page.getByRole('checkbox', { name, exact: true });
+  await openNavigation(page);
+  await expect(openCode).toBeVisible();
+  await navigate(page, 'Settings');
+  await checkbox.uncheck();
+  await page.getByRole('button', { name: 'Panel navigation' }).click();
+  await expect(openCode).toHaveCount(0);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Claude details', exact: true })).toBeVisible();
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Codex details', exact: true })).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole('article').filter({ hasText: name })).toHaveCount(0);
+  await navigate(page, 'Connections');
+  await page.getByText('More providers', { exact: true }).click();
+  await page.getByRole('searchbox', { name: 'Search providers', exact: true }).fill('OpenCode');
+  await expect(page.getByRole('button', { name: `Disconnect ${name}`, exact: true })).toBeVisible();
+
+  await navigate(page, 'Settings');
+  await expect(checkbox).not.toBeChecked();
+  await checkbox.check();
+  await page.getByRole('button', { name: 'Panel navigation' }).click();
+  await expect(openCode).toBeVisible();
+  await expect.poll(() => countCalls(page, 'refresh_additional_provider')).toBe(1);
+  expect(await countCalls(page, 'forget_additional_provider')).toBe(0);
+});
+
 test('CLI readers require separate consent and unavailable providers never offer a tracking connection', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   for (const provider of catalog.filter(provider => provider.source === 'cli')) {
     await page.getByRole('button', { name: `Connect ${provider.name}`, exact: true }).click();
@@ -48,7 +83,7 @@ for (const scope of [
   test(`${scope.name} keeps its token and routing ID out of preferences`, async ({ page }) => {
     await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, additional: { [scope.id]: balance } });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Connections', exact: true }).click();
+    await navigate(page, 'Connections');
     await page.getByText('More providers', { exact: true }).click();
     await page.getByRole('button', { name: `Connect ${scope.name}`, exact: true }).click();
     const dialog = page.getByRole('dialog', { name: `Connect ${scope.name}` });
@@ -69,7 +104,7 @@ for (const scope of [
 test('an additional provider requires its own consent and stores no key in preferences', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, additional: { deepseek: balance } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   expect(await countCalls(page, 'refresh_additional_provider')).toBe(0);
   await page.getByRole('button', { name: 'Connect DeepSeek', exact: true }).click();
@@ -79,24 +114,26 @@ test('an additional provider requires its own consent and stores no key in prefe
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Connect DeepSeek' }).click();
   await expect(dialog).toBeHidden();
-  await page.getByRole('button', { name: 'DeepSeek details' }).click();
+  await navigate(page, 'DeepSeek details');
   await expect(page.getByRole('region', { name: 'DeepSeek reported amounts' })).toContainText('CNY 8.76');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
   await expect.poll(async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.status).toMatchObject({ provider: 'deepseek', value: 'CNY 8.76' });
   const preferences = await page.evaluate(key => localStorage.getItem(key), SETTINGS_KEY);
   expect(preferences).not.toContain('synthetic-test-key');
   expect(JSON.parse(preferences!).additionalConnections).toEqual([expect.objectContaining({ id: 'deepseek', consentVersion: 1 })]);
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   await page.getByRole('button', { name: 'Disconnect DeepSeek', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'DeepSeek details' })).toHaveCount(0);
+  await openNavigation(page);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'DeepSeek details', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   expect(await countCalls(page, 'forget_additional_provider')).toBe(1);
 });
 
 test('failed key replacement clears the password and preserves the saved connection', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [], additionalConnections: [connection('deepseek')] }, additional: { deepseek: balance }, additionalTokenError: 'The key cannot read usage.' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   await page.getByRole('button', { name: 'Replace DeepSeek key' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect DeepSeek' });
@@ -122,14 +159,14 @@ test('one malformed provider cannot hide valid quotas and reopening refreshes on
   await page.clock.setSystemTime(new Date(start.getTime() + 6 * 60_000));
   await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
   await expect.poll(() => countCalls(page, 'refresh_additional_provider')).toBe(before + 2);
-  await page.getByRole('button', { name: 'Synthetic details' }).click();
+  await navigate(page, 'Synthetic details');
   await expect(page.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '80');
 });
 
 test('local-only providers require consent without a password and show token amounts', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, additional: { xal: { name: 'Xal', amounts: [{ label: 'Today', value: 135, currency: null, unit: 'tokens' }] } } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   await page.getByRole('button', { name: 'Connect Xal', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect Xal' });
@@ -137,7 +174,7 @@ test('local-only providers require consent without a password and show token amo
   await expect(dialog).toContainText('No credentials are read and no network requests are made.');
   await dialog.getByRole('checkbox').check();
   await dialog.getByRole('button', { name: 'Connect Xal' }).click();
-  await page.getByRole('button', { name: 'Xal details' }).click();
+  await navigate(page, 'Xal details');
   await expect(page.getByRole('region', { name: 'Xal reported amounts' })).toContainText('135 tokens');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
@@ -147,11 +184,15 @@ test('many connected providers keep the Mac footer and settings reachable on a s
   const providers = catalog.filter(provider => provider.state === 'ready');
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [], additionalConnections: providers.map(provider => connection(provider.id)) }, additional: Object.fromEntries(providers.map(provider => [provider.id, balance])) });
   await page.goto('/');
+  await openNavigation(page);
   await expect(page.locator('.quick-rail-providers button')).toHaveCount(providers.length);
-  const last = page.getByRole('button', { name: `${providers.at(-1)!.name} details` });
+  const last = page.locator('.dial-navigation').getByRole('button', { name: `${providers.at(-1)!.name} details`, exact: true });
   await last.scrollIntoViewIfNeeded(); await last.click();
   await expect(page.getByRole('heading', { name: providers.at(-1)!.name, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Panel navigation' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByRole('button', { name: 'Settings', exact: true })).toBeInViewport();
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: /^MeterLuma .+ options$/ })).toBeInViewport();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
@@ -159,7 +200,7 @@ test('many connected providers keep the Mac footer and settings reachable on a s
 test('picker searches an account label, filters its source and locates dashboard-only providers', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, additionalConnections: [{ ...connection('deepseek'), label: 'Studio' }] }, additional: { deepseek: balance } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   const search = page.getByRole('searchbox', { name: 'Search providers' });
   const filter = page.getByRole('combobox', { name: 'Filter providers' });
@@ -179,7 +220,7 @@ test('picker searches an account label, filters its source and locates dashboard
 test('a key replacement refuses the secure write if its new account label cannot be saved', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, additionalConnections: [connection('deepseek')] }, additional: { deepseek: balance } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   await page.getByRole('button', { name: 'Replace DeepSeek key' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect DeepSeek' });
@@ -196,7 +237,7 @@ test('a key replacement refuses the secure write if its new account label cannot
 test('interrupted credential cleanup can finish after a restart without reloading usage', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, pendingCredentialRemovals: ['external-deepseek'] } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   const row = page.locator('.provider-picker-row').filter({ has: page.getByRole('heading', { name: 'DeepSeek', exact: true }) });
   await row.getByRole('button', { name: 'Finish removing saved key' }).click();
@@ -209,7 +250,7 @@ test('interrupted credential cleanup can finish after a restart without reloadin
 test('a provider response with no supported reading cannot save a new key', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL }, additional: { deepseek: { amounts: [], metrics: [] } } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   await page.getByRole('button', { name: 'Connect DeepSeek', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect DeepSeek' });
@@ -224,7 +265,7 @@ test('a provider response with no supported reading cannot save a new key', asyn
 for (const interrupt of ['before', 'after'] as const) test(`restart resolves an interrupted replacement ${interrupt} the vault commit before reading its balance`, async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, additionalConnections: [{ ...connection('deepseek'), label: 'Original account' }] }, additional: { deepseek: balance }, interruptCredentialWrite: interrupt });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByText('More providers', { exact: true }).click();
   await page.getByRole('button', { name: 'Replace DeepSeek key' }).click();
   const dialog = page.getByRole('dialog', { name: 'Connect DeepSeek' });
@@ -249,7 +290,7 @@ test('an unreadable interrupted key stays isolated until the owner explicitly di
   const pending = { id: 'external-deepseek', generation: 'cf7217dc-4fbe-4a82-8144-050c726f15c2', label: 'Replacement account' };
   await nativeBridge(page, { settings: { legalVersion: LEGAL, pendingCredentialWrites: [pending], additionalConnections: [connection('deepseek')] }, generationError: 'Saved token could not be read.' });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   const interrupted = page.getByRole('group', { name: 'DeepSeek', exact: true });
   await expect(interrupted.getByRole('status')).toHaveText('Saved token could not be read.');
   expect(await countCalls(page, 'refresh_additional_provider')).toBe(0);

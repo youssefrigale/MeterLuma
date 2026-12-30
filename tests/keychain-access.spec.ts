@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { LEGAL, nativeBridge, nativeCalls, countCalls } from './fixtures';
@@ -12,7 +13,7 @@ test('OpenCode offers an explained unlock action on Overview and its provider pa
   const unlock = page.getByRole('button', { name: 'Unlock OpenCode Go / Go Plus saved connection' });
   await expect(unlock).toBeVisible();
   await expect.poll(async () => String((await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.summary)).toContain('OpenCode Go / Go Plus: Unlock saved connection');
-  await page.getByRole('button', { name: 'OpenCode Go / Go Plus details', exact: true }).click();
+  await navigate(page, 'OpenCode Go / Go Plus details');
   await expect(page.getByRole('status')).toContainText('macOS Keychain needs permission');
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toHaveCount(0);
   await unlock.click();
@@ -38,7 +39,7 @@ for (const provider of [
       quotas: { codex: { error: locked } }, additional: { deepseek: { error: locked } },
     });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Connections', exact: true }).click();
+    await navigate(page, 'Connections');
     if (provider.additional) await page.getByText('More providers', { exact: true }).click();
     const unlock = page.getByRole('button', { name: `Unlock ${provider.name} saved connection` });
     await expect(unlock).toBeVisible();
@@ -72,7 +73,7 @@ test('denying Keychain access keeps the saved connection and does not retry auto
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await page.getByRole('button', { name: 'Unlock Codex saved connection' }).click();
   const dialog = page.getByRole('dialog', { name: 'Unlock Codex connection' });
   await dialog.getByRole('button', { name: 'Continue to Keychain' }).click();

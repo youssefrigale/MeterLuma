@@ -1,7 +1,8 @@
+import { navigate } from './navigation';
 import { test, expect, type Page } from '@playwright/test';
 import { nativeBridge, nativeCalls, LEGAL, SETTINGS_KEY } from './fixtures';
 
-const settingsPage = (page: Page) => page.getByRole('button', { name: 'Settings', exact: true }).click();
+const settingsPage = (page: Page) => navigate(page, 'Settings');
 const saved = (page: Page) => page.evaluate(key => JSON.parse(localStorage.getItem(key)!), SETTINGS_KEY);
 const lastStatus = async (page: Page) => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.status;
 
@@ -16,7 +17,7 @@ test('pinned account and weekly window persist through navigation, restart, and 
   await page.getByRole('option', { name: 'Codex · Work' }).click();
   await pin.getByRole('combobox', { name: 'Quota window' }).click();
   await page.getByRole('option', { name: 'Weekly', exact: true }).click();
-  await page.getByRole('button', { name: 'Cursor details' }).click();
+  await navigate(page, 'Cursor details');
   await expect.poll(() => lastStatus(page)).toMatchObject({ provider: 'codex', remaining: 58 });
   expect((await saved(page)).trayPin).toEqual({ provider: 'codex', connection: 'work', metric: 'Weekly' });
   await page.reload();
@@ -66,7 +67,7 @@ test('failed import keeps preview and can be retried before undo', async ({ page
 
 test('reset clears optional display settings while preserving connection and language choices', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, language: 'en', enabled: ['codex'], ignoredLocalProviders: ['cursor'], compactOverview: true, pacing: true, expandedCards: ['core:codex:codex'], additionalProviderOrder: ['deepseek'], trayProviders: 5, trayMetric: 'weekly', trayPin: { provider: 'codex', connection: 'codex', metric: 'Weekly' } } });
-  await page.goto('/'); await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Help');
   await page.getByRole('button', { name: 'Reset preferences' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Reset preferences' }).click();
   const settings = await saved(page);

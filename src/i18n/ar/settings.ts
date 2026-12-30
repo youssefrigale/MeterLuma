@@ -2,6 +2,7 @@ import { num, plural } from '../runtime';
 import type { Messages } from '../en';
 
 export const settings: Messages['settings'] = {
+  groups: { general: 'عام', usage: 'الاستخدام', providers: 'المزوّدون', tools: 'الأدوات' },
   pin: {"heading": "تثبيت مؤشر في شريط القوائم", "account": "الحساب", "follow": "اتّباع العرض الحالي", "meter": "فترة الحصة"},
   refresh: {
     heading: 'التحديث التلقائي',

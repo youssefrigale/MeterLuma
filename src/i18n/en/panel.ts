@@ -8,7 +8,7 @@ export const panel = {
   providerDetails: (name: string) => `${name} details`,
   pages: { overview: 'Overview', costs: 'Costs', cost: 'Cost', connections: 'Connections', settings: 'Settings', help: 'Help', about: 'About MeterLuma' },
   demo: 'Demo',
-  plan: { localHistory: 'Local history', cachedQuotas: 'Cached quotas', reading: 'Reading…', rateLimited: 'Rate limited', signIn: 'Sign in', unavailable: 'Unavailable' },
+  plan: { localHistory: 'Local history', cachedQuotas: 'Last known usage', reading: 'Reading…', rateLimited: 'Rate limited', signIn: 'Sign in', unavailable: 'Unavailable' },
   refreshUsage: 'Refresh usage',
   // Footer tooltip. time is a clock time such as "3:40 PM".
   status: {

@@ -7,7 +7,7 @@ import { Icon, Mark } from './icons';
 import { readSettings, resetPreferences, sampleProviders, dailySpend, money, SETTINGS_KEY, type Provider, type Metric, type Settings, type SettingsUpdate, type ProviderId } from './model';
 import { hasQuotas, useLiveProviders } from './useLiveProviders';
 import { useLocalDiscovery } from './useLocalDiscovery';
-import { QuickSettings } from './QuickSettings';
+import { QuickSettings, SettingsNavigation } from './QuickSettings';
 import { QuickProvider, colors, thirtyDaySpend } from './QuickProvider';
 import { ProviderLogo } from './ProviderLogo';
 import { LegalMaterials, LicenseGate } from './LegalNotice';
@@ -108,12 +108,19 @@ export default function QuickView() {
   // Background lookups can render after the hidden panel has stopped its display timer.
   const now = Date.now();
   const [refreshed, setRefreshed] = useState(Date.now);
-  const [view, setView] = useState<View>('overview');
+  const selectedProviders = new Set(settings.demo ? settings.enabled : [
+    ...settings.liveProviders,
+    ...settings.profiles.filter(profile => !profile.paused && !settings.tokenProviders?.includes(profile.providerId)).map(profile => profile.providerId),
+  ]);
+  // Resolve the native launch route once so refreshes never override explicit navigation.
+  const [view, setView] = useState<View>(() =>
+    location.hash === '#codex' && !settings.demo && settings.enabled.includes('codex') && selectedProviders.has('codex')
+      ? 'codex' : 'overview');
   const [profileKey, setProfileKey] = useState('');
   const [range, setRange] = useState<Range>('Today');
   const [options, setOptions] = useState(false);
   const [message, setMessage] = useState('');
-  const [dialog, setDialog] = useState<'license' | 'reset' | null>(null);
+  const [dialog, setDialog] = useState<'license' | 'reset' | 'navigation' | 'providerOptions' | null>(null);
   const scroll = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
   const optionsButton = useRef<HTMLButtonElement>(null);
@@ -121,7 +128,8 @@ export default function QuickView() {
   const live = useLiveProviders(settings);
   const additionalReadings = useAdditionalProviders(settings);
   const additional = { ...additionalReadings, results: orderedAdditional(additionalReadings.results, settings.additionalProviderOrder) };
-  const additionalNavigation = settings.demo ? [] : orderedAdditional(additionalConnections(settings.additionalConnections), settings.additionalProviderOrder).filter(connection => connection.enabled !== false && additionalProvider(connection.id)?.state === 'ready');
+  const connectedAdditional = settings.demo ? [] : orderedAdditional(additionalConnections(settings.additionalConnections), settings.additionalProviderOrder).filter(connection => additionalProvider(connection.id)?.state === 'ready');
+  const additionalNavigation = connectedAdditional.filter(connection => connection.enabled !== false);
   const additionalId = view.startsWith('additional:') ? view.slice(11) : undefined;
   const additionalSpec = additionalId ? additionalProvider(additionalId) : undefined;
   const additionalActive = additional.results.find(result => result.id === additionalId);
@@ -130,10 +138,6 @@ export default function QuickView() {
   const providers = (settings.demo ? catalog.filter(provider => settings.enabled.includes(provider.id)) : live.results.flatMap(result => result.provider ? [result.provider] : [])).sort((a, b) => settings.providerOrder.indexOf(a.id) - settings.providerOrder.indexOf(b.id));
   const readings = notificationReadings(settings, providers, additional.results, now);
   const notifications = useUsageNotifications({ readings, settings, languageReady, providers, additional: additional.results, remember: notifications => updateSettings({ notifications }) });
-  const selectedProviders = new Set(settings.demo ? settings.enabled : [
-    ...settings.liveProviders,
-    ...settings.profiles.filter(profile => !profile.paused && !settings.tokenProviders?.includes(profile.providerId)).map(profile => profile.providerId),
-  ]);
   const navigationProviders = settings.providerOrder.flatMap(id => settings.enabled.includes(id) && selectedProviders.has(id) ? catalog.filter(provider => provider.id === id) : []);
   const selectedViewAvailable = navigationProviders.some(provider => provider.id === view);
   const hasChosenProviders = navigationProviders.length > 0 || additionalNavigation.length > 0;
@@ -141,7 +145,7 @@ export default function QuickView() {
   const failed: Provider[] = settings.demo ? [] : live.results.filter(result => result.id === view && !result.provider && result.error).map(result => ({ id: result.id, name: providerNames[result.id], plan: '', color: colors[result.id], initials: '', spendToday: null, metrics: [], historyOnly: !hasQuotas(result.id, settings), tokenOnly: result.key.startsWith('token-'), quotaState: hasQuotas(result.id, settings) ? result.quotaFailure?.code ?? 'unavailable' : undefined, retryAt: result.quotaFailure?.retryAt, connectionKey: result.key, accountLabel: result.label }));
   const details = [...providers.filter(provider => provider.id === view), ...failed];
   const detail = details.find(provider => provider.connectionKey === profileKey) ?? details[0];
-  const isProviderView = ['claude', 'codex', 'cursor'].includes(view);
+  const isProviderView = view === 'claude' || view === 'codex' || view === 'cursor';
   const activeResult = live.results.find(row => row.key === detail?.connectionKey);
   const lastReading = Math.max(live.updatedAt ?? 0, ...additional.results.flatMap(row => row.lastSuccessAt ?? []));
   const displayedFetchedAt = isProviderView ? activeResult?.lastSuccessAt : additionalId ? additionalActive?.lastSuccessAt : lastReading;
@@ -319,31 +323,49 @@ export default function QuickView() {
     try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(next)); latestSettings.current = next; setSettings(next); setMessage(''); return true; }
     catch { setMessage(m.panel.messages.settingsNotSaved); return false; }
   }
-  function cardFold(key: string) {
-    return { collapsed: !settings.expandedCards?.includes(key), toggle: () => updateSettings({ expandedCards: toggleExpandedCard(settings.expandedCards ?? [], key) }) };
+  function cardFold(key: string, open: () => void) {
+    return { open, collapsed: !settings.expandedCards?.includes(key), toggle: () => updateSettings({ expandedCards: toggleExpandedCard(settings.expandedCards ?? [], key) }) };
   }
-  function show(next: View) { setView(next); setOptions(false); }
+  function show(next: View) { setDialog(null); setView(next); setOptions(false); }
   function resetDisplay() {
     if (persistSettings(resetPreferences(latestSettings.current))) { setDialog(null); setMessage(m.panel.messages.preferencesReset); }
   }
   function refresh() { discovery.refresh(); live.refresh(); additional.refresh(); setRefreshed(Date.now()); setClockTime(Date.now()); setOptions(false); setMessage(''); }
   const failures = !settings.demo ? live.results.filter(result => (view === 'overview' || result.id === view) && ((result.loading && !result.provider) || result.error)) : [];
-  return <main className="quick-view" aria-label={m.panel.label} ref={panel}>
-    <nav className="quick-rail" aria-label={m.panel.navigation}>
-      <button className={view === 'overview' ? 'active' : ''} aria-label={m.panel.pages.overview} aria-current={view === 'overview' ? 'page' : undefined} title={m.panel.pages.overview} onClick={() => setView('overview')}><Mark size={25}/></button>
-      <div className="quick-rail-providers">{navigationProviders.map(provider => <button key={provider.id} className={view === provider.id ? 'active' : ''} aria-label={m.panel.providerDetails(provider.name)} aria-current={view === provider.id ? 'page' : undefined} title={provider.name} onClick={() => setView(provider.id)}><ProviderLogo id={provider.id} size={22}/></button>)}{additionalNavigation.map(connection => <button key={connection.id} className={additionalId === connection.id ? "active" : ""} aria-label={m.panel.providerDetails(additionalProvider(connection.id)!.name)} aria-current={additionalId === connection.id ? "page" : undefined} title={connection.label} onClick={() => setView(`additional:${connection.id}`)}><AdditionalLogo id={connection.id}/></button>)}</div>
-      {hasChosenProviders && <button className={view === 'costs' ? 'active' : ''} aria-label={m.panel.pages.costs} aria-current={view === 'costs' ? 'page' : undefined} title={m.panel.pages.costs} onClick={() => setView('costs')}><Icon name="activity" size={20} selected={view === 'costs'}/></button>}
-      <div className="quick-rail-bottom"><button className={view === 'connections' ? 'active' : ''} aria-label={m.panel.pages.connections} aria-current={view === 'connections' ? 'page' : undefined} title={m.panel.pages.connections} onClick={() => setView('connections')}><Icon name="link" size={20} selected={view === 'connections'}/></button><button className={view === 'help' ? 'active' : ''} aria-label={m.panel.pages.help} aria-current={view === 'help' ? 'page' : undefined} title={m.panel.pages.help} onClick={() => setView('help')}><Icon name="info" size={20} selected={view === 'help'}/></button><button className={view === 'settings' ? 'active' : ''} aria-label={m.panel.pages.settings} aria-current={view === 'settings' ? 'page' : undefined} title={m.panel.pages.settings} onClick={() => setView('settings')}><Icon name="settings" size={20} selected={view === 'settings'}/></button></div>
-    </nav>
+  const inSettings = view === 'settings';
+  const switcherIcon = isProviderView ? <ProviderLogo id={view} size={25}/>
+    : additionalSpec ? <AdditionalLogo id={additionalSpec.id}/>
+    : view === 'overview' ? <Mark size={25}/>
+    : <Icon name={inSettings ? 'settings' : view === 'costs' ? 'activity' : view === 'connections' ? 'link' : 'info'} size={23}/>;
+  const closeProviderOptions = dialog === 'providerOptions' ? () => setDialog(null) : undefined;
+  const navigation = <>
+      <button className={view === 'overview' ? 'active' : ''} aria-label={m.panel.pages.overview} aria-current={view === 'overview' ? 'page' : undefined} title={m.panel.pages.overview} onClick={() => show('overview')}><Mark size={25}/></button>
+      <div className="quick-rail-providers">{navigationProviders.map(provider => <button key={provider.id} className={view === provider.id ? 'active' : ''} aria-label={m.panel.providerDetails(provider.name)} aria-current={view === provider.id ? 'page' : undefined} title={provider.name} onClick={() => show(provider.id)}><ProviderLogo id={provider.id} size={22}/></button>)}{additionalNavigation.map(connection => <button key={connection.id} className={additionalId === connection.id ? "active" : ""} aria-label={m.panel.providerDetails(additionalProvider(connection.id)!.name)} aria-current={additionalId === connection.id ? "page" : undefined} title={connection.label} onClick={() => show(`additional:${connection.id}`)}><AdditionalLogo id={connection.id}/></button>)}</div>
+      {hasChosenProviders && <button className={view === 'costs' ? 'active' : ''} aria-label={m.panel.pages.costs} aria-current={view === 'costs' ? 'page' : undefined} title={m.panel.pages.costs} onClick={() => show('costs')}><Icon name="activity" size={20} selected={view === 'costs'}/></button>}
+      <div className="quick-rail-bottom"><button className={view === 'connections' ? 'active' : ''} aria-label={m.panel.pages.connections} aria-current={view === 'connections' ? 'page' : undefined} title={m.panel.pages.connections} onClick={() => show('connections')}><Icon name="link" size={20} selected={view === 'connections'}/></button><button className={view === 'help' ? 'active' : ''} aria-label={m.panel.pages.help} aria-current={view === 'help' ? 'page' : undefined} title={m.panel.pages.help} onClick={() => show('help')}><Icon name="info" size={20} selected={view === 'help'}/></button><button className={view === 'settings' ? 'active' : ''} aria-label={m.panel.pages.settings} aria-current={view === 'settings' ? 'page' : undefined} title={m.panel.pages.settings} onClick={() => show('settings')}><Icon name="settings" size={20} selected={view === 'settings'}/></button></div>
+    </>;
+  const header = <header className="quick-header">
+        <button className="dial-switcher" aria-label={m.panel.navigation} title={m.panel.navigation} aria-haspopup="dialog" onClick={() => setDialog('navigation')}>
+          {switcherIcon}<Icon name="down" size={12}/>
+        </button>
+        <div><h1>{pageName}</h1>{settings.demo && <span className="quick-mode">{m.panel.demo}</span>}</div>{isProviderView && detail && <span className="quick-plan" title={connectionLabel(detail.accountLabel)}>{detail.historyOnly ? m.panel.plan.localHistory : visibleMetrics(detail, now).length ? detail.cached ? m.panel.plan.cachedQuotas : nativeText(planLabel(detail)) : detail.quotaLoading ? m.panel.plan.reading : detail.quotaState === 'rate_limited' ? m.panel.plan.rateLimited : detail.quotaState === 'sign_in_required' ? m.panel.plan.signIn : m.panel.plan.unavailable}</span>}{additionalSpec && additionalActive?.snapshot?.plan && <span className="quick-plan">{nativeText(additionalActive.snapshot.plan)}</span>}<button className="quick-refresh" aria-label={m.panel.refreshUsage} disabled={live.loading || additional.loading} onClick={refresh}><Icon name="refresh" size={17}/></button>
+        {(detail || additionalSpec) && <button className="dial-options" aria-label={m.provider.dial.options(pageName)} title={m.provider.dial.options(pageName)} aria-haspopup="dialog" onClick={() => setDialog('providerOptions')}><Icon name="more" size={20}/></button>}
+      </header>;
+  return <main className="quick-view dial-view" aria-label={m.panel.label} ref={panel}>
+    {dialog === 'navigation' && <Modal title={m.panel.navigation} onClose={() => setDialog(null)}><nav className="dial-navigation" aria-label={m.panel.navigation}>{navigation}</nav></Modal>}
     <LicenseGate settings={settings} update={updateSettings}/>
-    <div className="quick-body"><div className="quick-scroll" tabIndex={0} ref={scroll} role="region" aria-label={m.panel.content}><div className="quick-content">
-      <header className="quick-header"><div><h1>{pageName}</h1>{settings.demo && <span className="quick-mode">{m.panel.demo}</span>}</div>{isProviderView && detail && <span className="quick-plan" title={connectionLabel(detail.accountLabel)}>{detail.historyOnly ? m.panel.plan.localHistory : visibleMetrics(detail, now).length ? detail.cached ? m.panel.plan.cachedQuotas : nativeText(planLabel(detail)) : detail.quotaLoading ? m.panel.plan.reading : detail.quotaState === 'rate_limited' ? m.panel.plan.rateLimited : detail.quotaState === 'sign_in_required' ? m.panel.plan.signIn : m.panel.plan.unavailable}</span>}{additionalSpec && additionalActive?.snapshot?.plan && <span className="quick-plan">{additionalActive.snapshot.plan}</span>}<button className="quick-refresh" aria-label={m.panel.refreshUsage} disabled={live.loading || additional.loading} onClick={refresh}><Icon name="refresh" size={15}/></button></header>
+    <div className="quick-body">
+      <div className={inSettings ? 'panel-top settings-top' : 'panel-top'}>
+        {header}
+        {inSettings && <SettingsNavigation scroll={scroll}/>}
+      </div>
+      <div className="quick-scroll" tabIndex={0} ref={scroll} role="region" aria-label={m.panel.content}><div className="quick-content">
       <UsageAlerts additional={additional.results} settings={settings} providers={providers} now={now}/>
       {view === 'overview' && <>{!settings.demo && <LowAllowanceOverview readings={readings} settings={settings} now={now} open={account => { if (account.provider === account.view) setProfileKey(account.connection); show(account.view); scroll.current?.focus({ preventScroll: true }); }}/>}
-      <div className={`quick-providers${settings.compactOverview ? " is-compact" : ""}`}>{providers.map(provider => <QuickProvider key={provider.connectionKey ?? provider.id} provider={provider} settings={settings} now={now} fold={cardFold(`core:${provider.id}:${provider.connectionKey ?? provider.id}`)}/>)}{additional.results.map(result => <AdditionalProvider key={result.id} result={result} settings={settings} now={now} retry={() => additional.refresh(result.id)} fold={cardFold(`additional:${result.id}`)}/>)}</div>{!providers.length && !additionalNavigation.length && !live.loading && <div className="quick-empty"><p>{m.panel.overview.empty}</p><button onClick={() => setView('connections')}>{m.panel.overview.chooseProviders} <Icon name="arrow" size={14}/></button></div>}{settings.demo && providers.length > 0 && <button className="quick-cost-summary" onClick={() => setView('costs')}><span>{m.panel.overview.sampleSpendToday}</span><strong>{money(providers.reduce((sum, provider) => sum + provider.spendToday!, 0))}</strong><Icon name="chevron" size={13}/></button>}</>}
+      <div className={`quick-providers${settings.compactOverview ? " is-compact" : ""}`}>{providers.map(provider => <QuickProvider key={provider.connectionKey ?? provider.id} provider={provider} settings={settings} now={now} fold={cardFold(`core:${provider.id}:${provider.connectionKey ?? provider.id}`, () => { setProfileKey(provider.connectionKey ?? ''); show(provider.id); })}/>)}{additional.results.map(result => <AdditionalProvider key={result.id} result={result} settings={settings} now={now} retry={() => additional.refresh(result.id)} fold={cardFold(`additional:${result.id}`, () => show(`additional:${result.id}`))}/>)}</div>{!providers.length && !additionalNavigation.length && !live.loading && <div className="quick-empty"><p>{m.panel.overview.empty}</p><button onClick={() => setView('connections')}>{m.panel.overview.chooseProviders} <Icon name="arrow" size={14}/></button></div>}{settings.demo && providers.length > 0 && <button className="quick-cost-summary" onClick={() => setView('costs')}><span>{m.panel.overview.sampleSpendToday}</span><strong>{money(providers.reduce((sum, provider) => sum + provider.spendToday!, 0))}</strong><Icon name="chevron" size={13}/></button>}</>}
       {isProviderView && details.length > 1 && <label className="quick-account-picker">{m.panel.localAccount}<AppSelect aria-label={m.panel.localAccount} value={detail.connectionKey} onValueChange={value => setProfileKey(value)}>{details.map(provider => <option key={provider.connectionKey} value={provider.connectionKey}>{connectionLabel(provider.accountLabel) ?? m.panel.defaultProfile}</option>)}</AppSelect></label>}
-      {isProviderView && (detail ? <QuickProvider provider={detail} settings={settings} now={now} detailed health={activeResult} retry={() => live.refresh(detail.connectionKey)} busy={detail.historyOnly ? activeResult?.historyLoading : activeResult?.quotaLoading} connectionError={activeResult?.error} reconnect={() => setView('connections')}/> : !live.loading && <div className="quick-empty"><p>{m.panel.notConnected}</p><button onClick={() => setView('connections')}>{m.panel.connectionOptions} <Icon name="arrow" size={14}/></button></div>)}
-      {additionalSpec && <AdditionalProvider result={additionalActive ?? { id: additionalSpec.id, label: additionalNavigation.find(connection => connection.id === additionalSpec.id)?.label ?? additionalSpec.name, loading: true }} settings={settings} now={now} detailed retry={() => additional.refresh(additionalId)}/>}
+      {isProviderView && (detail ? <QuickProvider key={detail.connectionKey ?? detail.id} closeOptions={closeProviderOptions} provider={detail} settings={settings} now={now} detailed health={activeResult} retry={() => live.refresh(detail.connectionKey)} busy={detail.historyOnly ? activeResult?.historyLoading : activeResult?.quotaLoading} connectionError={activeResult?.error} reconnect={() => setView('connections')}/> : !live.loading && <div className="quick-empty"><p>{m.panel.notConnected}</p><button onClick={() => setView('connections')}>{m.panel.connectionOptions} <Icon name="arrow" size={14}/></button></div>)}
+      {additionalSpec && <AdditionalProvider key={additionalSpec.id} closeOptions={closeProviderOptions} result={additionalActive ?? { id: additionalSpec.id, label: additionalNavigation.find(connection => connection.id === additionalSpec.id)?.label ?? additionalSpec.name, loading: true }} settings={settings} now={now} detailed retry={() => additional.refresh(additionalId)}/>}
       {view === 'costs' && <>
         <section className="quick-cost" aria-label={m.panel.costs.label}>
           <div className="quick-tabs" role="group" aria-label={m.panel.costs.ranges}>{(['Today', 'Yesterday', '30 Days'] as const).map(value => <button key={value} aria-pressed={range === value} className={range === value ? 'selected' : ''} onClick={() => setRange(value)}>{rangeName(value)}</button>)}</div>
@@ -367,11 +389,11 @@ export default function QuickView() {
       </>}
       <CredentialRecovery settings={settings} update={updateSettings} visible={view === 'connections'}/>
       {view === 'connections' && <>{discovery.checking && <p className="quick-info" role="status">{m.panel.checkingLocal}</p>}{discovery.error && <p className="quick-info" role="status">{nativeText(discovery.error)}</p>}<QuickConnections settings={settings} update={updateSettings} results={live.results} onTokenChange={live.tokenChanged}/><AdditionalConnections settings={settings} update={updateSettings} results={additional.results} refresh={additional.tokenChanged}/></>}
-      {view === 'settings' && <QuickSettings additional={additional.results} notifications={notifications} shortcut={shortcut} settings={settings} update={updateSettings} catalog={catalog} providers={providers} connect={() => setView('connections')}/>}
-      {view === 'help' && <section className="quick-help"><div className="quick-help-intro"><Mark size={38}/><h2>{m.panel.help.titleLine1}<br/>{m.panel.help.titleLine2}</h2></div><p className="quick-help-lede">{m.panel.help.lede}</p><div className="quick-help-section"><h3>{m.panel.help.connectHeading}</h3><p>{m.panel.help.connectBody}</p><button className="quick-help-link" onClick={() => setView('connections')}>{m.panel.help.manageConnections} <Icon name="arrow" size={14}/></button></div><DiagnosticTools settings={settings} core={live.results} additional={additional.results}/><div className="quick-help-section quick-help-legal"><p>{m.panel.help.versionLine(`${APP_VERSION} (${BUILD_ID})`, import.meta.env.DEV)}</p><NotAffiliated/><div className="quick-help-actions"><button className="quick-help-link" onClick={() => setDialog('license')}>{m.panel.help.viewLicense}</button><button className="quick-help-link quick-help-quiet" onClick={() => setDialog('reset')}>{m.panel.help.resetPreferences}</button></div></div></section>}
+      {view === 'settings' && <QuickSettings additional={additional.results} connectedAdditional={connectedAdditional} notifications={notifications} shortcut={shortcut} settings={settings} update={updateSettings} catalog={catalog} providers={providers} connect={() => setView('connections')}/>}
+      {view === 'help' && <section className="quick-help"><div className="quick-help-intro"><Mark size={52}/><h2>{m.panel.help.titleLine1}<br/>{m.panel.help.titleLine2}</h2></div><p className="quick-help-lede">{m.panel.help.lede}</p><div className="quick-help-section"><h3>{m.panel.help.connectHeading}</h3><p>{m.panel.help.connectBody}</p><button className="quick-help-link" onClick={() => setView('connections')}>{m.panel.help.manageConnections} <Icon name="arrow" size={14}/></button></div><DiagnosticTools settings={settings} core={live.results} additional={additional.results}/><div className="quick-help-section quick-help-legal"><p>{m.panel.help.versionLine(`${APP_VERSION} (${BUILD_ID})`, import.meta.env.DEV)}</p><NotAffiliated/><div className="quick-help-actions"><button className="quick-help-link" onClick={() => setDialog('license')}>{m.panel.help.viewLicense}</button><button className="quick-help-link quick-help-quiet" onClick={() => setDialog('reset')}>{m.panel.help.resetPreferences}</button></div></div></section>}
       {failures.filter(result => !(isProviderView && detail && result.key === detail.connectionKey)).map(result => <p className="quick-info" role="status" key={result.key}>{result.loading && !result.provider ? m.panel.readingProvider(`${providerNames[result.id]}${result.label ? ` · ${connectionLabel(result.label)}` : ''}`) : `${providerNames[result.id]}${result.label ? ` · ${connectionLabel(result.label)}` : ''}: ${nativeText(result.error)}`}</p>)}
       {message && <p role="status" className="quick-info">{message}</p>}
-    </div></div><footer className="quick-footer"><button className="quick-version" aria-label={m.panel.footer.options(APP_VERSION)} title={m.panel.footer.optionsTitle} ref={optionsButton} aria-haspopup="menu" aria-expanded={options} aria-controls="quick-options" onClick={() => setOptions(value => !value)}>MeterLuma {APP_VERSION}<Icon name="chevron" size={11}/></button><button className="quick-update" aria-label={m.panel.footer.nextUpdateLabel(nextRefresh)} disabled={live.loading || additional.loading} title={m.panel.footer.updateTitle(updateHint)} onClick={refresh}>{m.panel.footer.nextUpdate(nextRefresh)}</button></footer></div>
+    </div></div><footer className="quick-footer"><button className="quick-version" aria-label={m.panel.footer.options(APP_VERSION)} title={m.panel.footer.optionsTitle} ref={optionsButton} aria-haspopup="menu" aria-expanded={options} aria-controls="quick-options" onClick={() => setOptions(value => !value)}><Mark size={17}/>MeterLuma {APP_VERSION}<Icon name="chevron" size={11}/></button><button className="quick-update" data-current={!settings.demo && (detail ? !detail.cached && !detail.quotaLoading && visibleMetrics(detail, now).length > 0 : !!additionalActive?.snapshot && !additionalActive.snapshot.cached && !additionalActive.loading && !additionalActive.error)} aria-label={m.panel.footer.nextUpdateLabel(nextRefresh)} disabled={live.loading || additional.loading} title={m.panel.footer.updateTitle(updateHint)} onClick={refresh}>{m.panel.footer.nextUpdate(nextRefresh)}</button></footer></div>
     {options && <div id="quick-options" className="quick-options" role="menu" aria-label={m.panel.menu.label} ref={optionsMenu} onKeyDown={event => {
       if (event.key === 'Escape') { event.preventDefault(); setOptions(false); optionsButton.current?.focus(); }
       if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {

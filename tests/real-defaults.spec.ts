@@ -1,3 +1,4 @@
+import { navigate, openNavigation } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -9,8 +10,9 @@ test('fresh startup and saved prototype preferences use real-data mode without i
   await expect(page.getByText('Sample data only', { exact: true })).toHaveCount(0);
   await expect(page.getByRole('article')).toHaveCount(0);
   await expect(page.locator('.quick-update')).toHaveText('Next update in 5m');
+  await openNavigation(page);
   await expect(page.locator('.quick-rail-providers button')).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Costs', exact: true })).toHaveCount(0);
   await page.evaluate(() => {
     localStorage.setItem('meterluma.settings.v1', JSON.stringify({ demo: true, theme: 'dark', enabled: ['codex'] }));
     localStorage.removeItem('meterluma.settings.v2');
@@ -18,7 +20,9 @@ test('fresh startup and saved prototype preferences use real-data mode without i
   await page.reload();
   await expect(page.getByText('Live', { exact: true })).toHaveCount(0);
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await expect(page.getByRole('button', { name: 'Codex details' })).toHaveCount(0);
+  await openNavigation(page);
+  await expect(page.locator('.dial-navigation').getByRole('button', { name: 'Codex details', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
 });
 
@@ -37,16 +41,17 @@ test('Claude device tokens and model shares come from local history without any 
     } } });
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Claude details' }).click();
+  await navigate(page, 'Claude details');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await expect(page.locator('.usage-history')).toContainText('2K tokens');
+  await expect(page.locator('.dial-counts dd').first()).toHaveText('2K');
+  await expect(page.locator('.usage-history')).toContainText('Recorded on this device');
+  await expect(page.locator('.usage-history')).not.toContainText('$');
+  await page.getByRole('tab', { name: 'Models' }).click();
   await expect(page.locator('.usage-history')).toContainText('recorded-model-a');
   await expect(page.locator('.usage-history')).toContainText('66.7%');
-  await expect(page.locator('.usage-history')).toContainText('Recorded on this device');
   await expect(page.locator('.quick-statistics')).toHaveCount(0);
   await expect(page.locator('.quick-models dl > div')).toHaveCount(2);
   await expect(page.locator('.quick-sparkbars')).toHaveCount(1);
-  await expect(page.locator('.quick-usage-totals')).not.toContainText('$');
   await expect(page.locator('.quick-reconnect')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Claude subscription status' })).toContainText('Subscription status unavailable');
   await expect(page.getByRole('region', { name: 'Claude subscription status' })).toContainText('Local history cannot show whether your plan is active or paused.');

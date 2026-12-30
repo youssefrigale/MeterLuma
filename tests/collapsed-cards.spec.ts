@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { LEGAL, SETTINGS_KEY, history, nativeBridge, countCalls } from './fixtures';
@@ -75,10 +76,12 @@ for (const theme of ['dark', 'light'] as const) test(`${theme} compact cards kee
   expect(await page.locator('.quick-view').evaluate(panel => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
   expect((await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze()).violations).toEqual([]);
   await page.screenshot({ path: testInfo.outputPath(`collapsed-overview-${theme}.png`) });
-  await page.getByRole('button', { name: 'Claude details', exact: true }).click();
+  await navigate(page, 'Claude details');
   await expect(page.getByRole('button', { name: /overview card/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Claude options' }).click();
   await expect(page.getByRole('button', { name: 'Usage dashboard', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await navigate(page, 'Overview');
   await expect(page.getByRole('button', { name: 'Expand Claude overview card', exact: true })).toBeVisible();
 });
 
@@ -123,13 +126,13 @@ test('a cached core card stays labeled and faded when collapsed', async ({ page 
   await expect(page.getByRole('button', { name: 'Expand Claude overview card', exact: true })).toBeVisible();
   const meter = page.getByRole('progressbar', { name: 'Cached Claude Session remaining', exact: true });
   await expect(meter).toHaveAttribute('aria-valuenow', '76');
-  await expect(page.getByText(/Cached quotas from/)).toBeVisible();
+  await expect(page.getByText(/Last updated at/)).toBeVisible();
   expect(await meter.locator(':scope > span').evaluate(span => Number(getComputedStyle(span).opacity))).toBeLessThan(1);
 });
 
 test('layout-only reset and undo preserve connection, visibility, appearance, density and notification choices', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, liveProviders: ['codex'], enabled: ['codex'], expandedCards: ['core:codex:codex'], providerOrder: ['cursor', 'codex', 'claude'], trayMetric: 'weekly', compactOverview: true, refreshMinutes: 15, theme: 'dark', remaining: false, timeFormat: '24', notifications: { enabled: false, low: false, thresholds: true, pace: false, resetMinutes: 60 }, alerts: [{ key: 'keep', providerId: 'codex', threshold: 80, enabled: true }] }, quotas: { codex: quotas.codex }, histories: { codex: history() } });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   const before = await normalizedSettings(page);
   await page.getByRole('button', { name: 'Restore overview layout', exact: true }).click();
   expect(await normalizedSettings(page)).toEqual({ ...before, expandedCards: [], providerOrder: ['claude', 'codex', 'cursor'], trayMetric: 'session' });
@@ -137,7 +140,7 @@ test('layout-only reset and undo preserve connection, visibility, appearance, de
   await page.getByRole('button', { name: 'light theme', exact: true }).click();
   await page.getByRole('button', { name: 'Undo overview layout reset', exact: true }).click();
   expect(await normalizedSettings(page)).toEqual({ ...before, theme: 'light' });
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('button', { name: 'Collapse Codex overview card', exact: true })).toBeVisible();
 });
 
@@ -152,7 +155,7 @@ test('failed storage keeps the card and layout unchanged without showing a succe
   await page.getByRole('button', { name: 'Collapse Codex overview card', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Collapse Codex overview card', exact: true })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByText('Your settings could not be saved on this device.')).toBeVisible();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByRole('button', { name: 'Restore overview layout', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Undo overview layout reset', exact: true })).toHaveCount(0);
   await expect(page.getByText('Overview cards collapsed, provider order and menu bar allowance restored.')).toHaveCount(0);

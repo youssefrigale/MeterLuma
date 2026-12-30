@@ -2,6 +2,7 @@ import { num, plural } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  dial: { activity: "Atividade", models: "Modelos", weekly: "Limite semanal", options: (name: string) => `Opções do ${name}`, toggle: "Alternar entre uso e saldo restante", today: "Tokens hoje" },
   health: { short: "Estado", heading: "Estado da conexão", attempt: "Última tentativa", success: "Última leitura bem-sucedida", next: "Próxima verificação", refresh: "Atualizar esta conexão" },
   meter: {
     critical: 'Pouquíssima cota restante',
@@ -46,7 +47,7 @@ export const provider: Messages['provider'] = {
     retryRefresh: 'Limites em tempo real indisponíveis. Tente atualizar.',
     connect: 'Conectar',
     waiting: 'Aguardando',
-    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'As consultas de uso atingiram o limite de taxa. ' : ''}Cotas em cache desde ${time}${retryIn ? `. Nova tentativa automática em ${retryIn}` : limited ? '. Tentando de novo automaticamente' : '. Atualização indisponível'}.`,
+    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'O provedor está limitando as consultas de uso. ' : ''}Última atualização às ${time}${retryIn ? `. Nova tentativa automática em ${retryIn}` : limited ? '. Tentando de novo automaticamente' : '. Atualização indisponível'}.`,
     more: (count: number) => `Mais limites (${num(count)})`,
     lastChecked: (time: string) => `Última verificação: ${time}`,
   },
@@ -119,7 +120,7 @@ export const provider: Messages['provider'] = {
     localSignIn: 'Login local do Codex',
     cachedAt: 'Em cache desde',
     updated: 'Atualizado',
-    note: 'O uso incluído, os créditos e as renovações de limite vêm do Codex. Cobranças e datas de renovação da assinatura não são informadas. O histórico de tokens abaixo cobre este dispositivo. Sessões marcadas explicitamente com outro provedor de modelos ficam de fora. Logs antigos sem metadados de provedor representam uso do dispositivo, não cobrança de assinatura verificada.',
+    note: 'O uso incluído, os créditos e as renovações de limite vêm do Codex. Cobranças e datas de renovação da assinatura não são informadas. O histórico de tokens cobre este dispositivo. Sessões marcadas explicitamente com outro provedor de modelos ficam de fora. Logs antigos sem metadados de provedor representam uso do dispositivo, não cobrança de assinatura verificada.',
   },
   claudeExtra: {
     label: 'Uso extra do Claude',

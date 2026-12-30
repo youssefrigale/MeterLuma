@@ -1,0 +1,48 @@
+@layer panel {
+  .settings-top .settings-jumps.quick-tabs { grid-auto-columns: auto; margin-bottom: 0; }
+  .settings-top .settings-jumps button { font-size: 11.5px; min-width: 0; overflow-wrap: anywhere; }
+  .settings-top + .quick-scroll { scroll-padding-block: 16px; }
+  .dial-view .quick-settings { display: block; padding: 0; }
+  .settings-group { overflow-wrap: anywhere; }
+  .quick-settings .settings-group > section { margin: 0; padding-block: 15px; border-top: 1px solid var(--panel-line); }
+  .quick-settings .settings-group:first-child > section:first-child { border: 0; padding-block-start: 0; }
+  .quick-settings .settings-group h2 { font-size: 14px; font-weight: 600; line-height: 1.35; margin-block-end: 4px; }
+  .quick-settings .settings-group p { font-size: 11.5px; line-height: 1.5; margin-block: 4px 9px; }
+  .quick-settings .settings-group section > :last-child { margin-block-end: 0; }
+  .settings-group .panel-shortcut-form label:nth-child(2) { flex-basis: 64px; }
+  .settings-group .quick-choice { margin-block-start: 9px; border-radius: 10px; background: var(--panel-tabs); }
+  [data-theme='dark'] .settings-group .quick-choice { background: #10101288; }
+  .settings-group .quick-choice button { padding-block: 6px; font-size: 12px; font-weight: 500; line-height: 17px; }
+  .settings-group .quick-choice button[aria-pressed=true] {
+    background: var(--panel-card); color: var(--panel-text); box-shadow: inset 0 1px #ffffff12, 0 1px 2px #0003;
+  }
+  [data-theme='dark'] .settings-group .quick-choice button[aria-pressed=true] { background: #373739; }
+  .settings-appearance button { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 5px; }
+  .settings-appearance button[aria-pressed=true] svg { color: var(--brand-text); }
+  .settings-group .feature-form, .settings-group .activity-tools { margin-block-start: 9px; }
+  .settings-group .feature-form .app-select, .settings-group .activity-tools .app-select { border-radius: 8px; font-size: 12px; }
+  .settings-group .quick-check { flex-direction: row-reverse; justify-content: space-between; gap: 12px; cursor: pointer; margin-block: 7px; line-height: 1.4; }
+  .settings-group .quick-check input {
+    appearance: none; width: 31px; height: 18px; border: 0; margin: 0; border-radius: 18px;
+    flex-shrink: 0; background: var(--panel-track); padding: 3px; cursor: pointer;
+  }
+  .settings-group .quick-check input::before { content: ''; display: block; width: 12px; height: 12px; border-radius: 50%; background: white; box-shadow: 0 1px 2px #0003; }
+  .settings-group .quick-check input:checked { background: var(--brand-color); }
+  .settings-group .quick-check input:checked::before { margin-inline-start: auto; background: #1b1b1e; }
+  .settings-group .quick-check:has(input:disabled) { opacity: .6; }
+  .settings-group .quick-check input:disabled { cursor: default; }
+  .settings-group .quick-check:has(input:focus-visible), .settings-group .quick-check:hover { color: var(--brand-text); }
+  .settings-group .quick-provider-settings > div { padding-inline: 12px 6px; padding-block: 5px; }
+  .settings-group .quick-provider-settings label { min-width: 0; cursor: pointer; }
+  .settings-group .quick-provider-settings input { accent-color: var(--brand-color); flex-shrink: 0; }
+  .settings-group .quick-provider-settings label:has([data-provider=codex])::before { order: 1; width: 18px; height: 18px; flex-shrink: 0; }
+  .settings-group .quick-provider-settings label span { order: 2; }
+  .settings-group .quick-provider-settings .additional-logo { width: 18px; height: 18px; flex-shrink: 0; }
+  .settings-group .quick-provider-settings button { border-radius: 6px; }
+  .settings-group summary { cursor: pointer; color: var(--panel-text); }
+  .settings-group summary::-webkit-details-marker { display: inline; }
+  @media (forced-colors: active) {
+    .settings-group .quick-check input { appearance: auto; }
+    .settings-group .quick-check input::before { display: none; }
+  }
+}

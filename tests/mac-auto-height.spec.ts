@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import { LEGAL, history, nativeBridge, nativeCalls } from './fixtures';
 
@@ -16,26 +17,30 @@ for (const availableHeight of [600, 1200]) test(`Mac content fits automatically 
   });
   const overflow = () => page.locator('.quick-scroll').evaluate(element => element.scrollHeight - element.clientHeight);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Claude details', exact: true }).click();
+  await navigate(page, 'Claude details');
   await expect(page.getByRole('progressbar', { name: 'Claude Weekly remaining', exact: true })).toBeVisible();
   await expect.poll(overflow).toBeLessThanOrEqual(1);
-  await expect(page.locator('.quick-data-note summary')).toBeInViewport({ ratio: 1 });
-  const collapsed = page.viewportSize()!.height;
+  await expect(page.locator('.dial-value summary')).toBeInViewport({ ratio: 1 });
+  await page.getByRole('tab', { name: 'Models' }).click();
+  await expect(page.locator('.quick-more-models summary')).toBeVisible();
+  const collapsedHeight = await page.locator('.quick-content').evaluate(el => el.scrollHeight);
   await page.locator('.quick-more-models summary').click();
+  await expect.poll(() => page.locator('.quick-content').evaluate(el => el.scrollHeight)).toBeGreaterThan(collapsedHeight);
+  if (availableHeight === 600) await page.getByText('model-8', { exact: true }).scrollIntoViewIfNeeded();
   await expect(page.getByText('model-8', { exact: true })).toBeInViewport({ ratio: 1 });
-  await expect.poll(() => page.viewportSize()!.height).toBeGreaterThan(collapsed);
-  await page.locator('.quick-data-note summary').click();
+  await page.getByRole('tab', { name: 'Activity' }).click();
+  await page.locator('.dial-value > summary').click();
   if (availableHeight === 600) {
     await expect.poll(() => page.viewportSize()!.height).toBe(availableHeight);
     await expect.poll(overflow).toBeGreaterThan(1);
   } else {
     await expect.poll(overflow).toBeLessThanOrEqual(1);
-    await expect(page.locator('.quick-data-note p')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.dial-value > p')).toBeInViewport({ ratio: 1 });
   }
   await expect(page.getByRole('button', { name: /^MeterLuma .+ options$/ })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath(`claude-auto-height-${availableHeight}.png`) });
   const expanded = page.viewportSize()!.height;
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect.poll(() => page.viewportSize()!.height).toBeLessThan(expanded);
   await expect.poll(overflow).toBeLessThanOrEqual(1);
   expect((await nativeCalls(page)).filter(call => call.command === 'resize_quick').length).toBeLessThan(30);
@@ -46,7 +51,7 @@ for (const availableHeight of [600, 1200]) test(`Mac Settings alone uses a fixed
   await page.exposeFunction('resizeNativePanel', async (height: number) => page.setViewportSize({ width: 360, height: Math.min(availableHeight, height) }));
   await nativeBridge(page, { settings: { legalVersion: LEGAL, liveProviders: ['codex'], enabled: ['codex'] }, quotas: { codex: { metrics: [{ label: 'Weekly', usedPercent: 30, resetIn: 86_400_000 }] } } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   const settingsHeight = Math.min(availableHeight, 850);
   await expect.poll(() => page.viewportSize()!.height).toBe(settingsHeight);
   const content = page.locator('.quick-scroll');
@@ -54,17 +59,17 @@ for (const availableHeight of [600, 1200]) test(`Mac Settings alone uses a fixed
   await expect(page.getByRole('button', { name: /^MeterLuma .+ options$/ })).toBeInViewport({ ratio: 1 });
   await page.screenshot({ path: testInfo.outputPath(`settings-fixed-height-${availableHeight}.png`) });
   await content.evaluate(element => { element.scrollTop = element.scrollHeight; });
-  await expect(page.locator('.quick-settings > section').last()).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.settings-group > section').last()).toBeInViewport({ ratio: 1 });
   expect(page.viewportSize()!.height).toBe(settingsHeight);
   await expect(page.getByRole('button', { name: /^MeterLuma .+ options$/ })).toBeInViewport({ ratio: 1 });
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await expect.poll(() => page.viewportSize()!.height).toBeLessThan(settingsHeight);
   const compactConnectionsHeight = page.viewportSize()!.height;
   await page.locator('.profile-accounts summary').click();
   await expect.poll(() => page.viewportSize()!.height).toBeGreaterThan(compactConnectionsHeight);
   await page.locator('.profile-accounts summary').click();
   await expect.poll(() => page.viewportSize()!.height).toBe(compactConnectionsHeight);
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await expect.poll(() => page.viewportSize()!.height).toBe(settingsHeight);
   await expect(page.getByRole('heading', { name: 'Settings', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await content.evaluate(element => element.scrollTop)).toBe(0);

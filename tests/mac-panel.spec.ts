@@ -1,3 +1,4 @@
+import { navigate, openNavigation } from './navigation';
 import { test, expect } from '@playwright/test';
 import { LEGAL, SETTINGS_KEY, history, nativeBridge, nativeCalls, releaseNative } from './fixtures';
 
@@ -17,21 +18,25 @@ for (const theme of ['dark', 'light']) test(`${theme} compact Mac panel keeps na
   await page.screenshot({ path: testInfo.outputPath(`mac-overview-${theme}.png`) });
   const footer = await page.locator('.quick-footer').boundingBox();
   for (const name of ['Codex details', 'Claude details', 'Cursor details', 'Costs', 'Connections', 'Help', 'Settings', 'Overview']) {
-    await expect(page.getByRole('button', { name, exact: true })).toBeInViewport();
-    await page.getByRole('button', { name, exact: true }).click();
-    expect(await page.locator('.quick-footer').boundingBox()).toEqual(footer);
+    const menu = await openNavigation(page);
+    await expect(menu.getByRole('button', { name, exact: true })).toBeInViewport();
+    await menu.getByRole('button', { name, exact: true }).click();
+    const currentFooter = await page.locator('.quick-footer').boundingBox();
+    expect(currentFooter).toEqual(footer);
+    expect(currentFooter!.y + currentFooter!.height).toBe(footer!.y + footer!.height);
     await expect(page.getByRole('button', { name: /^MeterLuma .+ options$/ })).toBeInViewport();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (name === 'Codex details') {
       await expect(page.locator('.quick-plan')).toHaveText('Pro 5x');
+      await page.getByRole('tab', { name: 'Models' }).click();
+      await page.locator('.quick-models').scrollIntoViewIfNeeded();
       await expect(page.getByText('model-gamma')).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: testInfo.outputPath(`mac-codex-${theme}.png`) });
-      await page.locator('.quick-models').scrollIntoViewIfNeeded();
-      await expect(page.getByText('model-gamma')).toBeInViewport();
     }
     if (name === 'Settings') {
       await page.getByRole('button', { name: 'Manage connections', exact: true }).scrollIntoViewIfNeeded();
       await expect(page.getByRole('button', { name: 'Manage connections', exact: true })).toBeInViewport();
+      await page.getByRole('button', { name: 'Panel navigation' }).click();
     }
   }
 });
@@ -63,9 +68,9 @@ test('Mac menu-bar usage follows the selected provider and prefers its session w
   const menuStatus = async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.status;
   await expect.poll(menuStatus).toEqual({ provider: 'codex', remaining: 73, cached: false, demo: false, warning: false });
   expect((await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.summary).toContain('Codex Session 73% left');
-  await page.getByRole('button', { name: 'Cursor details', exact: true }).click();
+  await navigate(page, 'Cursor details');
   await expect.poll(menuStatus).toEqual({ provider: 'cursor', remaining: 60, cached: false, demo: false, warning: false });
-  await page.getByRole('button', { name: 'Codex details', exact: true }).click();
+  await navigate(page, 'Codex details');
   await expect.poll(menuStatus).toEqual({ provider: 'codex', remaining: 73, cached: false, demo: false, warning: false });
 });
 
@@ -75,7 +80,7 @@ for (const expired of [false, true]) test(`Mac menu-bar ${expired ? 'clears expi
     quotas: { codex: { error: { code: 'rate_limited', message: 'Please retry later.' }, retryIn: 3_600_000, snapshot: { ageMs: 120_000, metrics: [{ label: 'Weekly', usedPercent: 100, resetIn: expired ? -60_000 : 86_400_000 }] } } },
   });
   await page.goto('/');
-  await expect(page.getByRole('article').filter({ hasText: 'Codex' })).toContainText(expired ? 'Live allowances unavailable' : 'Cached quotas');
+  await expect(page.getByRole('article').filter({ hasText: 'Codex' })).toContainText(expired ? 'Live allowances unavailable' : 'Last updated at');
   await expect.poll(async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.status)
     .toEqual(expired ? null : { provider: 'codex', remaining: 0, cached: true, demo: false, warning: true });
 });
@@ -126,7 +131,7 @@ test('Mac menu bar can show several providers side by side in sidebar order', as
   await expect.poll(async () => (await lastTrayCall(page))?.status).toEqual({ provider: 'codex', remaining: 73, cached: false, demo: false, warning: false });
   expect(await lastTrayCall(page)).not.toHaveProperty('items');
 
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Menu bar providers', exact: true }) });
   await expect(section.getByRole('button', { name: 'One', exact: true })).toHaveAttribute('aria-pressed', 'true');
   await section.getByRole('button', { name: 'Up to 3', exact: true }).click();

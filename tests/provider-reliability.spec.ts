@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { visibleAdditionalReadings, type AdditionalSnapshot } from '../src/additional/model';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
@@ -30,13 +31,14 @@ test('a hung Codex quota request times out without hiding completed history or w
     bridge.invoke = (command, args) => command === 'refresh_provider' ? new Promise(() => {}) : invoke(command, args);
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   await expect(page.locator('.quick-cost-amount')).toHaveText('$0.31');
   await expect(page.getByRole('button', { name: 'Refresh usage' })).toBeDisabled();
   await page.clock.runFor(75_001);
   await expect(page.getByRole('button', { name: 'Refresh usage' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Codex details' }).click();
+  await navigate(page, 'Codex details');
   await expect(page.getByText('The usage lookup took too long. Try refreshing again.')).toBeVisible();
+  await page.locator('.dial-value > summary').click();
   await expect(page.locator('.quick-usage-totals')).toContainText('$0.31');
 });
 
@@ -99,9 +101,9 @@ for (const usedPercent of [74.9, 75, 100]) test(`the selected Codex window at ${
   await page.goto('/');
   const menuStatus = async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.status;
   await expect.poll(menuStatus).toMatchObject({ provider: 'claude', remaining: 90, warning: false });
-  await page.getByRole('button', { name: 'Codex details', exact: true }).click();
+  await navigate(page, 'Codex details');
   await expect.poll(menuStatus).toMatchObject({ provider: 'codex', remaining: Math.round(100 - usedPercent), warning: usedPercent >= 75 });
-  await page.getByRole('button', { name: 'Claude details', exact: true }).click();
+  await navigate(page, 'Claude details');
   await expect.poll(menuStatus).toMatchObject({ provider: 'claude', remaining: 90, warning: false });
 });
 
@@ -115,7 +117,7 @@ for (const usedPercent of [20, 75]) test(`selected OpenCode usage at ${usedPerce
   await page.goto('/');
   const menuStatus = async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args.status;
   await expect.poll(menuStatus).toMatchObject({ provider: 'codex', remaining: 20, warning: true });
-  await page.getByRole('button', { name: /^OpenCode.* details$/ }).click();
+  await navigate(page, /^OpenCode.* details$/);
   await expect.poll(menuStatus).toMatchObject({ provider: 'opencode', remaining: 100 - usedPercent, warning: usedPercent >= 75 });
 });
 
@@ -142,7 +144,7 @@ test('limits still being read after local history arrives show a neutral loading
   });
   await page.goto('/');
   await expect(page.getByRole('article').filter({ hasText: 'Codex' })).toContainText('Reading limits…');
-  await page.getByRole('button', { name: 'Codex details', exact: true }).click();
+  await navigate(page, 'Codex details');
   await expect(page.locator('.quick-reconnect')).toHaveText('Reading limits…');
   await expect(page.locator('.quick-plan')).toHaveText('Reading…');
   await expect(page.getByRole('group', { name: 'Reading live quotas' })).toBeVisible();
@@ -163,7 +165,7 @@ test('pace waits for 5% of the window and caps implausible projections', async (
   ] } }, histories: { codex: history() } });
   await page.goto('/');
   await expect(page.locator('.quick-pace')).toHaveText(['At current pace: >200% used by reset', 'At current pace: 133.3% used by reset']);
-  await page.getByRole('button', { name: 'Codex details', exact: true }).click();
+  await navigate(page, 'Codex details');
   await expect(page.locator('.quick-pace-high').first()).toBeVisible();
   const contrast = await new AxeBuilder({ page }).include('.quick-pace-high').withRules(['color-contrast']).analyze();
   expect(contrast.violations).toEqual([]);
@@ -178,14 +180,14 @@ test('menu-bar text never rounds remaining allowance to 0% or 100%', async ({ pa
   const menu = async () => (await nativeCalls(page)).filter(call => call.command === 'set_tray_summary').at(-1)?.args;
   await expect.poll(async () => (await menu())?.summary).toContain('Codex Session 0.4% left · Cursor Monthly 99.6% left');
   await expect.poll(async () => (await menu())?.status).toMatchObject({ provider: 'codex', remaining: 1 });
-  await page.getByRole('button', { name: 'Cursor details', exact: true }).click();
+  await navigate(page, 'Cursor details');
   await expect.poll(async () => (await menu())?.status).toMatchObject({ provider: 'cursor', remaining: 99 });
 });
 
 test('Retry is disabled while a usage refresh is already running', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, liveProviders: ['codex'], enabled: ['codex'] }, quotas: { codex: { error: 'Usage limits could not be read.' } }, histories: { codex: history() } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Codex details', exact: true }).click();
+  await navigate(page, 'Codex details');
   await expect(page.getByRole('group', { name: 'Live quotas unavailable' })).toBeVisible();
   const retry = page.getByRole('button', { name: 'Retry', exact: true });
   await expect(retry).toBeEnabled();
@@ -210,7 +212,7 @@ test('a lookup that throws while settling does not block later refreshes', async
     };
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Codex details', exact: true }).click();
+  await navigate(page, 'Codex details');
   await expect(page.locator('.quick-reconnect')).toContainText('Live limits unavailable');
   const refresh = page.getByRole('button', { name: 'Refresh usage', exact: true });
   await expect(refresh).toBeEnabled();

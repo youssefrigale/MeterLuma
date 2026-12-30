@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { LEGAL, nativeBridge } from './fixtures';
@@ -11,7 +12,7 @@ for (const theme of ['dark', 'light']) test(`${theme} Connections fits compactly
     quotas: { claude: { metrics: [{ label: 'Session', usedPercent: 24, resetIn: 3_600_000 }] }, codex: { metrics: [{ label: 'Weekly', usedPercent: 30, resetIn: 86_400_000 }] } },
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Connections', exact: true }).click();
+  await navigate(page, 'Connections');
   await expect(page.getByRole('button', { name: 'Disconnect Claude', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Disconnect Codex', exact: true })).toBeInViewport({ ratio: 1 });
   await expect(page.getByRole('button', { name: 'Connect Cursor', exact: true })).toBeInViewport({ ratio: 1 });

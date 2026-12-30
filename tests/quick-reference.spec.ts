@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect, type Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -32,16 +33,18 @@ async function fitsWithoutScrolling(page: Page) {
 }
 
 for (const theme of ['dark', 'light']) {
-  test(`${theme} reference layout keeps live quotas, combined totals, trend and five models visible without scrolling`, async ({ page }) => {
+  test(`${theme} reference layout keeps live quotas, totals, trend and five models accessible without scrolling`, async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 660 });
     await referenceBridge(page, theme, 'codex');
     await page.goto('/');
-    await page.getByRole('button', { name: 'Codex details' }).click();
+    await navigate(page, 'Codex details');
     await expect(page.getByRole('progressbar', { name: 'Codex Session remaining' })).toHaveAttribute('aria-valuenow', '91');
     await expect(page.locator('.quick-plan')).toHaveText('Team');
-    await expect(page.locator('.quick-usage-totals > div')).toHaveCount(3);
-    await expect(page.locator('.quick-usage-totals')).toContainText('30M tokens');
-    await expect(page.locator('.quick-usage-totals')).not.toContainText('$');
+    await expect(page.locator('.dial-counts > div')).toHaveCount(3);
+    await expect(page.locator('.dial-counts dt').first()).toHaveText('Tokens today');
+    await expect(page.locator('.dial-counts dd').last()).toHaveText('30M');
+    await expect(page.locator('.dial-counts')).not.toContainText('$');
+    await page.getByRole('tab', { name: 'Models' }).click();
     await expect(page.locator('.quick-models dl > div')).toHaveCount(5);
     await expect(page.locator('.quick-models')).toContainText('<0.1%');
     await page.screenshot({ path: `artifacts/local/compact-reference-${theme}-${test.info().project.name}.png` });
@@ -54,10 +57,12 @@ for (const theme of ['dark', 'light']) {
     await page.setViewportSize({ width: 360, height: 660 });
     await referenceBridge(page, theme, 'claude');
     await page.goto('/');
-    await page.getByRole('button', { name: 'Claude details' }).click();
+    await navigate(page, 'Claude details');
     await expect(page.locator('.quick-plan')).toHaveText('Local history');
     await expect(page.getByRole('progressbar')).toHaveCount(0);
+    await page.locator('.dial-value > summary').click();
     await expect(page.locator('.quick-usage-totals')).toContainText('~$225.00');
+    await page.getByRole('tab', { name: 'Models' }).click();
     await expect(page.locator('.quick-models dl > div')).toHaveCount(5);
     await expect(page.locator('.quick-models')).toContainText('<0.1%');
     await page.screenshot({ path: `artifacts/local/compact-reference-claude-${theme}-${test.info().project.name}.png` });
@@ -71,11 +76,12 @@ test('expired sign-in preserves compact real activity and shows unavailable quot
   await page.setViewportSize({ width: 360, height: 660 });
   await referenceBridge(page, 'dark', 'codex', true);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Codex details' }).click();
+  await navigate(page, 'Codex details');
   await expect(page.getByRole('progressbar')).toHaveCount(0);
   await expect(page.locator('.quick-metrics-unavailable .quick-meter > span').first()).toBeHidden();
   await expect(page.getByRole('heading', { name: 'Session', exact: true })).toBeVisible();
   await expect(page.locator('.quick-reconnect')).toContainText('Renew your Codex sign-in');
+  await page.getByRole('tab', { name: 'Models' }).click();
   await expect(page.locator('.quick-models dl > div')).toHaveCount(5);
   await page.screenshot({ path: `artifacts/local/compact-reference-expired-${test.info().project.name}.png` });
   const size = await page.locator('.quick-scroll').evaluate(element => ({ client: element.clientHeight, scroll: element.scrollHeight }));

@@ -37,7 +37,7 @@ export const connections: Messages['connections'] = {
     connectDetail: {
       claude: 'As cotas do Claude não são exibidas. Dias anteriores ao período em que o Claude Code mantém seus logs (30 dias por padrão) aparecem como não registrados.',
       codex: 'O MeterLuma pede seus limites ao app-server da CLI oficial do Codex instalada e lê as contagens de tokens registradas nos logs de sessão locais do Codex. Nenhum token é copiado para as configurações nem enviado aos servidores do MeterLuma.',
-      cursor: 'O MeterLuma lê seu login existente do Cursor no processo nativo e o envia somente ao Cursor para obter sua cota mensal. Nenhum token é copiado para as configurações nem enviado aos servidores do MeterLuma. As cotas em cache mantêm o horário original da consulta.',
+      cursor: 'O MeterLuma lê seu login existente do Cursor no processo nativo e o envia somente ao Cursor para obter sua cota mensal. Nenhum token é copiado para as configurações nem enviado aos servidores do MeterLuma. As leituras salvas mostram quando foram atualizadas pela última vez.',
     },
     state: {
       sampleEnabled: 'Dados de exemplo ativados',
@@ -46,8 +46,8 @@ export const connections: Messages['connections'] = {
       localHistory: 'Conectado · histórico local',
       readingLocalHistory: 'Lendo histórico local…',
       localProfile: 'Perfil local selecionado',
-      rateLimitedCached: 'Limite de taxa (em cache)',
-      cachedQuotas: 'Cotas em cache',
+      rateLimitedCached: 'Última leitura · Consultas limitadas',
+      cachedQuotas: 'Última leitura',
       connectedWithToken: 'Conectado com token de conta',
       connected: 'Conectado',
       readingLimits: 'Lendo limites da assinatura…',

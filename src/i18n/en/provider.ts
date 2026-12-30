@@ -4,6 +4,7 @@ import { num, plural } from '../runtime';
 // providers and menu-bar warnings. Cards are about 300 points wide; meter captions share one line with a
 // reset countdown. Usage-window names such as "Session" and "Weekly" come from the native catalog.
 export const provider = {
+  dial: { activity: "Activity", models: "Models", weekly: "Weekly limit", options: (name: string) => `${name} options`, toggle: "Switch between used and remaining", today: "Tokens today" },
   health: { short: "Health", heading: "Connection health", attempt: "Last attempt", success: "Last successful reading", next: "Next check", refresh: "Refresh this connection" },
   meter: {
     critical: 'Very little allowance left',
@@ -58,7 +59,7 @@ export const provider = {
     connect: 'Connect',
     waiting: 'Waiting',
     // time is a clock time; retryIn is a compact countdown, present only while a retry is scheduled.
-    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'Usage checks are rate limited. ' : ''}Cached quotas from ${time}${retryIn ? `. Retrying automatically in ${retryIn}` : limited ? '. Retrying automatically' : '. Refresh unavailable'}.`,
+    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'The provider is limiting usage checks. ' : ''}Last updated at ${time}${retryIn ? `. Retrying automatically in ${retryIn}` : limited ? '. Retrying automatically' : '. Refresh unavailable'}.`,
     more: (count: number) => `More limits (${num(count)})`,
     lastChecked: (time: string) => `Last checked ${time}`,
   },
@@ -139,7 +140,7 @@ export const provider = {
     localSignIn: 'Local Codex sign-in',
     cachedAt: 'Cached at',
     updated: 'Updated',
-    note: 'Included usage, credits and resets come from Codex. Billing charges and renewal dates are not provided. Token history below covers this device. Sessions explicitly marked with another model provider are excluded. Older logs without provider metadata are device usage, not verified subscription billing.',
+    note: 'Included usage, credits and resets come from Codex. Billing charges and renewal dates are not provided. Token history covers this device. Sessions explicitly marked with another model provider are excluded. Older logs without provider metadata are device usage, not verified subscription billing.',
   },
   claudeExtra: {
     label: 'Claude extra usage',

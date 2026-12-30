@@ -37,7 +37,7 @@ export const connections: Messages['connections'] = {
     connectDetail: {
       claude: 'لا تُعرض حصص Claude. وتُعلَّم الأيام الأقدم من مدة احتفاظ Claude Code بملفات سجله (30 يومًا افتراضيًا) على أنها غير مسجَّلة.',
       codex: 'يطلب MeterLuma حدودك من خادم التطبيق (app-server) لأداة Codex CLI الرسمية المثبّتة، ويقرأ أعداد الرموز المسجَّلة من ملفات سجل جلسات Codex المحلية. لا يُنسخ أي رمز إلى الإعدادات ولا يُرسل إلى خوادم MeterLuma.',
-      cursor: 'يقرأ MeterLuma تسجيل دخولك الحالي إلى Cursor داخل العملية الأصلية للتطبيق، ولا يرسله إلا إلى Cursor لجلب حصتك الشهرية. لا يُنسخ أي رمز إلى الإعدادات ولا يُرسل إلى خوادم MeterLuma. وتحتفظ الحصص المخزّنة مؤقتًا بوقت جلبها الأصلي.',
+      cursor: 'يقرأ MeterLuma تسجيل دخولك الحالي إلى Cursor داخل العملية الأصلية للتطبيق، ولا يرسله إلا إلى Cursor لجلب حصتك الشهرية. لا يُنسخ أي رمز إلى الإعدادات ولا يُرسل إلى خوادم MeterLuma. تُعرض القراءات المحفوظة مع وقت آخر تحديث لها.',
     },
     state: {
       sampleEnabled: 'البيانات النموذجية مفعّلة',
@@ -46,8 +46,8 @@ export const connections: Messages['connections'] = {
       localHistory: 'متصل · السجل المحلي',
       readingLocalHistory: 'جارٍ قراءة السجل المحلي…',
       localProfile: 'تم اختيار الملف الشخصي المحلي',
-      rateLimitedCached: 'الطلبات مقيّدة (مخزّنة مؤقتًا)',
-      cachedQuotas: 'حصص مخزّنة مؤقتًا',
+      rateLimitedCached: 'آخر قراءة للاستخدام · الطلبات مقيّدة',
+      cachedQuotas: 'آخر قراءة للاستخدام',
       connectedWithToken: 'متصل برمز الحساب',
       connected: 'متصل',
       readingLimits: 'جارٍ قراءة حدود الاشتراك…',

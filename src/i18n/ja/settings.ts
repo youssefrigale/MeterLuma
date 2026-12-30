@@ -2,6 +2,7 @@ import { num } from '../runtime';
 import type { Messages } from '../en';
 
 export const settings: Messages['settings'] = {
+  groups: { general: '一般', usage: '使用状況', providers: 'プロバイダー', tools: 'ツール' },
   pin: {"heading": "メニューバーに使用枠を固定", "account": "アカウント", "follow": "現在の画面に合わせる", "meter": "使用枠の期間"},
   refresh: {
     heading: '自動更新',

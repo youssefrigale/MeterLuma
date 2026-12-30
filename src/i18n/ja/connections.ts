@@ -37,7 +37,7 @@ export const connections: Messages['connections'] = {
     connectDetail: {
       claude: 'Claude の利用枠は表示されません。Claude Code がログを保持する期間（デフォルトは30日）より前の日は、未記録として示されます。',
       codex: 'MeterLuma は、インストールされている公式 Codex CLI の app-server に上限を問い合わせ、ローカルの Codex セッションログから記録済みのトークン数を読み取ります。トークンが設定にコピーされたり、MeterLuma のサーバーに送信されたりすることはありません。',
-      cursor: 'MeterLuma はネイティブプロセス内で既存の Cursor サインインを読み取り、月間利用枠を取得するために Cursor にのみ送信します。トークンが設定にコピーされたり、MeterLuma のサーバーに送信されたりすることはありません。キャッシュ済みの利用枠には、元の取得時刻が保持されます。',
+      cursor: 'MeterLuma はネイティブプロセス内で既存の Cursor サインインを読み取り、月間利用枠を取得するために Cursor にのみ送信します。トークンが設定にコピーされたり、MeterLuma のサーバーに送信されたりすることはありません。保存済みの値には前回の更新時刻が表示されます。',
     },
     state: {
       sampleEnabled: 'サンプルデータ有効',
@@ -46,8 +46,8 @@ export const connections: Messages['connections'] = {
       localHistory: '接続済み · ローカル履歴',
       readingLocalHistory: 'ローカル履歴を読み込み中…',
       localProfile: 'ローカルプロファイルを選択済み',
-      rateLimitedCached: 'レート制限中（キャッシュ）',
-      cachedQuotas: 'キャッシュ済みの利用枠',
+      rateLimitedCached: '前回取得した使用量（照会制限中）',
+      cachedQuotas: '前回取得した使用量',
       connectedWithToken: 'アカウントトークンで接続済み',
       connected: '接続済み',
       readingLimits: 'サブスクリプションの上限を読み込み中…',

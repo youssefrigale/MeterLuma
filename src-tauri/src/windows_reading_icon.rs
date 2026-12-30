@@ -14,21 +14,31 @@ const AMBER: [u8; 3] = [255, 197, 105];
 // possible alpha lets the clear area over both slots share one hit target.
 const HIT_SURFACE: [u8; 4] = [0, 0, 0, 1];
 
-pub fn paint_overlay(
-    window: HWND,
-    frame: RECT,
-    label: &str,
-    dpi: i32,
-    text_left_offset: i32,
-) -> Result<()> {
+#[derive(Clone, Copy, PartialEq)]
+pub enum Highlight {
+    Idle,
+    OnDark,
+    OnLight,
+}
+
+#[derive(PartialEq)]
+pub struct BadgeFrame {
+    pub rect: RECT,
+    pub label: String,
+    pub dpi: i32,
+    pub text_left: i32,
+    pub highlight: Highlight,
+}
+
+pub fn paint_overlay(window: HWND, frame: &BadgeFrame) -> Result<()> {
     let size = SIZE {
-        cx: frame.right - frame.left,
-        cy: frame.bottom - frame.top,
+        cx: frame.rect.right - frame.rect.left,
+        cy: frame.rect.bottom - frame.rect.top,
     };
-    let mask = render_reading(label, size, dpi, text_left_offset)?;
+    let mask = render_reading(frame, size)?;
     let destination = POINT {
-        x: frame.left,
-        y: frame.top,
+        x: frame.rect.left,
+        y: frame.rect.top,
     };
     let blend = BLENDFUNCTION {
         BlendOp: AC_SRC_OVER as u8,
@@ -52,24 +62,38 @@ pub fn paint_overlay(
     }
 }
 
-fn render_reading(label: &str, size: SIZE, dpi: i32, text_left_offset: i32) -> Result<TextMask> {
+fn render_reading(frame: &BadgeFrame, size: SIZE) -> Result<TextMask> {
     let bounds = RECT {
-        left: text_left_offset.max(0),
+        left: frame.text_left.max(0),
         top: 0,
-        right: size.cx - (dpi / 96).max(1),
+        right: size.cx - (frame.dpi / 96).max(1),
         bottom: size.cy,
     };
     if bounds.left >= bounds.right || size.cy <= 0 {
         return Err(E_FAIL.into());
     }
-    let mut mask = TextMask::render(label, size, bounds, (14 * dpi + 48) / 96)?;
-    let ink = if label.ends_with(" ⚠") {
+    let mut mask = TextMask::render(&frame.label, size, bounds, (14 * frame.dpi + 48) / 96)?;
+    let ink = if frame.label.ends_with(" ⚠") {
         AMBER
     } else {
         WHITE
     };
     mask.premultiply(ink);
+    if frame.highlight != Highlight::Idle {
+        mask.highlight(size, frame.dpi, frame.highlight);
+    }
     Ok(mask)
+}
+
+// One rounded rectangle spans both slots. Measure from pixel centers for a
+// one-pixel antialiased edge, including at fractional display scales.
+fn highlight_coverage(size: SIZE, scale: f32, x: i32, y: i32) -> f32 {
+    let radius = 4.0 * scale;
+    let dx = (x.min(size.cx - 1 - x) as f32 + 0.5) - 2.0 * scale;
+    let dy = (y.min(size.cy - 1 - y) as f32 + 0.5) - 4.0 * scale;
+    let corner_x = (radius - dx).max(0.0);
+    let corner_y = (radius - dy).max(0.0);
+    (radius + 0.5 - corner_x.hypot(corner_y)).clamp(0.0, 1.0)
 }
 
 struct TextMask {
@@ -132,6 +156,24 @@ impl TextMask {
             } else {
                 let channel = |value| ((u16::from(value) * u16::from(alpha) + 127) / 255) as u8;
                 pixel.copy_from_slice(&[channel(ink[2]), channel(ink[1]), channel(ink[0]), alpha]);
+            }
+        }
+    }
+
+    fn highlight(&mut self, size: SIZE, dpi: i32, highlight: Highlight) {
+        let bgra = unsafe { std::slice::from_raw_parts_mut(self.pixels.as_ptr(), self.len) };
+        let scale = dpi as f32 / 96.0;
+        for (y, row) in bgra.chunks_exact_mut(size.cx as usize * 4).enumerate() {
+            for (x, pixel) in row.chunks_exact_mut(4).enumerate() {
+                // Composite behind the premultiplied text, leaving opaque ink intact.
+                let coverage = highlight_coverage(size, scale, x as i32, y as i32);
+                let alpha = (coverage * 0.08 * f32::from(255 - pixel[3])).round() as u8;
+                if highlight == Highlight::OnDark {
+                    for channel in &mut pixel[..3] {
+                        *channel += alpha;
+                    }
+                }
+                pixel[3] += alpha;
             }
         }
     }
@@ -239,6 +281,48 @@ unsafe fn paint_if_fits(dc: HDC, text: &mut [u16], mut bounds: RECT, height: i32
 mod tests {
     use super::*;
 
+    fn reading(label: &str, size: SIZE, dpi: i32, highlight: Highlight) -> TextMask {
+        let frame = BadgeFrame {
+            rect: RECT {
+                right: size.cx,
+                bottom: size.cy,
+                ..Default::default()
+            },
+            label: label.to_owned(),
+            dpi,
+            text_left: 22 * dpi / 96,
+            highlight,
+        };
+        render_reading(&frame, size).unwrap()
+    }
+
+    #[test]
+    fn hover_highlights_both_slots_together_and_keeps_the_margin_clear() {
+        for dpi in [96, 120, 144, 192] {
+            let size = SIZE {
+                cx: 64 * dpi / 96,
+                cy: 48 * dpi / 96,
+            };
+            for theme in [Highlight::OnDark, Highlight::OnLight] {
+                let mask = reading("85%", size, dpi, theme);
+                let pixels = unsafe { std::slice::from_raw_parts(mask.pixels.as_ptr(), mask.len) };
+                let at = |x: i32, y: i32| {
+                    let start = ((y * dpi / 96 * size.cx + x * dpi / 96) * 4) as usize;
+                    &pixels[start..start + 4]
+                };
+                let fill = at(16, 12);
+                assert!((10..40).contains(&fill[3]));
+                assert_eq!(fill[0] > 0, theme == Highlight::OnDark);
+                for x in 16..56 {
+                    assert_eq!(at(x, 12), fill, "seam at x={x} at {dpi} DPI");
+                }
+                for (x, y) in [(0, 24), (63, 24), (32, 2), (32, 46), (2, 4)] {
+                    assert_eq!(at(x, y), HIT_SURFACE);
+                }
+            }
+        }
+    }
+
     #[test]
     fn percentage_selects_the_bundled_inter_face() {
         let mask = TextMask::new(SIZE { cx: 64, cy: 48 }).unwrap();
@@ -263,7 +347,7 @@ mod tests {
             (144, SIZE { cx: 108, cy: 42 }, 33),
         ] {
             for label in ["0%", "85%", "100%", "~100%", "9% ⚠"] {
-                let mask = render_reading(label, size, dpi, left).unwrap();
+                let mask = reading(label, size, dpi, Highlight::Idle);
                 let pixels = unsafe { std::slice::from_raw_parts(mask.pixels.as_ptr(), mask.len) };
                 let mut has_text = false;
                 let mut has_antialias = false;

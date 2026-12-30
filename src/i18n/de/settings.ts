@@ -2,6 +2,7 @@ import { num } from '../runtime';
 import type { Messages } from '../en';
 
 export const settings: Messages['settings'] = {
+  groups: { general: 'Allgemein', usage: 'Nutzung', providers: 'Anbieter', tools: 'Extras' },
   pin: {"heading": "Kontingent in der Menüleiste anheften", "account": "Konto", "follow": "Aktueller Ansicht folgen", "meter": "Kontingentzeitraum"},
   refresh: {
     heading: 'Automatisch aktualisieren',

@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { expect, test } from '@playwright/test';
 import { history, LEGAL, nativeBridge } from './fixtures';
 
@@ -24,11 +25,11 @@ test('low allowances rank each account’s tightest window and open the selected
   await accounts.nth(3).press('Enter');
   await expect(page.getByRole('heading', { name: 'Codex', exact: true })).toBeVisible();
   await expect(page.getByRole('combobox', { name: 'Local account' })).toHaveText('Work');
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('button', { name: 'Expand Codex · Work' })).toHaveAttribute('aria-expanded', 'false');
   await accounts.first().click();
   await expect(page.getByRole('heading', { name: 'OpenCode Go / Go Plus', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Codex details' }).click();
+  await navigate(page, 'Codex details');
   await expect(page.getByRole('combobox', { name: 'Local account' })).toHaveText('Work');
 });
 

@@ -20,6 +20,9 @@ pub const CLAUDE_UNAVAILABLE: &str = "Enable live Claude usage in Connections to
 pub(crate) fn has_cursor_sign_in(root: &Path) -> bool { auth::cursor(root, false).is_ok() }
 const USER_AGENT: &str = concat!("MeterLuma/", env!("CARGO_PKG_VERSION"));
 const CURSOR_USAGE: &str = "https://api2.cursor.sh/aiserver.v1.DashboardService/GetCurrentPeriodUsage";
+const CLAUDE_MIN_RETRY_SECONDS: u64 = 5 * 60;
+// Share nearby reads without reusing the value at the next scheduled poll.
+const CLAUDE_SUCCESS_CACHE_SECONDS: u64 = 60;
 // Both always-alive windows poll at least every 5 minutes; a just-under-5-minute window keeps them on one CLI run.
 const CODEX_FRESH: Duration = Duration::from_secs(290);
 // Equals Tauri's app_cache_dir, which the uninstaller's delete-app-data option removes.
@@ -251,7 +254,7 @@ impl ProviderService {
         let mut caches = self.local.lock().await;
         caches.retain(|_, row| row.until > Instant::now());
         if caches.len() >= 16 { caches.clear(); }
-        let lifetime = result.as_ref().ok().filter(|_| matches!(id, ProviderId::Claude)).map(claude_cache_seconds).unwrap_or(retry_in.min(300));
+        let lifetime = retry_in.min(if matches!(id, ProviderId::Claude) && result.is_ok() { CLAUDE_SUCCESS_CACHE_SECONDS } else { 300 });
         caches.insert(key.clone(), Cache { fingerprint, checked_at: started, until: Instant::now() + Duration::from_secs(lifetime), result: result.clone() });
         result.map_err(|message| self.quota_failure(message, &key, account, id))
     }
@@ -287,11 +290,6 @@ impl ProviderService {
     }
 }
 
-fn claude_cache_seconds(snapshot: &Snapshot) -> u64 {
-    // Expire just before the renderer's 30/60-second poll, including across windows.
-    if snapshot.metrics.iter().any(|metric| metric.label == "Session" && (75.0..100.0).contains(&metric.used_percent)) { 29 } else { 59 }
-}
-
 fn transport_error(error: &reqwest::Error) -> String {
     let mut source = std::error::Error::source(error);
     let mut tls = false;
@@ -313,7 +311,8 @@ async fn response_result(request: reqwest::RequestBuilder, id: ProviderId) -> (R
             Ok(mut response) => {
                 let status = response.status();
                 if status.as_u16() == 429 {
-                    let retry = cooldowns::retry_seconds(response.headers().get("retry-after").and_then(|value| value.to_str().ok()), chrono::Utc::now().timestamp_millis());
+                    let provider_wait = cooldowns::retry_seconds(response.headers().get("retry-after").and_then(|value| value.to_str().ok()), chrono::Utc::now().timestamp_millis());
+                    let retry = if matches!(id, ProviderId::Claude) { provider_wait.max(CLAUDE_MIN_RETRY_SECONDS) } else { provider_wait };
                     (Err(format!("The provider is limiting requests. MeterLuma will retry after {retry} seconds.")), retry)
                 } else if status.as_u16() == 401 {
                     (Err("Your sign-in has expired. Sign in again using the provider app.".into()), 30)
@@ -372,7 +371,7 @@ mod tests {
     use super::*;
     use std::{io::{Read, Write}, net::TcpListener, sync::atomic::{AtomicUsize, Ordering}};
 
-    fn response(status: &str, extra: &str, body: String) -> (Result<Snapshot, String>, u64, String) {
+    fn response(id: ProviderId, status: &str, extra: &str, body: String) -> (Result<Snapshot, String>, u64, String) {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let header = format!("HTTP/1.1 {status}\r\nContent-Type: application/json\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n", body.len());
@@ -386,7 +385,7 @@ mod tests {
             String::from_utf8_lossy(&request).to_lowercase()
         });
         let client = client_builder().no_proxy().build().unwrap();
-        let (result, retry) = tauri::async_runtime::block_on(response_result(client.get(format!("http://{address}")), ProviderId::Cursor));
+        let (result, retry) = tauri::async_runtime::block_on(response_result(client.get(format!("http://{address}")), id));
         (result, retry, server.join().unwrap())
     }
 
@@ -547,15 +546,6 @@ mod tests {
         });
     }
 
-    #[test]
-    fn claude_success_cache_expires_before_each_adaptive_poll() {
-        // Boundaries: healthy / exactly 25% left / almost exhausted / exhausted; weekly alone stays at one minute.
-        for (session, seconds) in [(0.0, 59), (74.9, 59), (75.0, 29), (99.9, 29), (100.0, 59)] {
-            let snapshot = map::map(ProviderId::Claude, &serde_json::json!({"five_hour":{"utilization":session},"seven_day":{"utilization":99}})).unwrap();
-            assert_eq!(claude_cache_seconds(&snapshot), seconds);
-        }
-    }
-
     static CODEX_RUNS: AtomicUsize = AtomicUsize::new(0);
     fn fake_codex(_: &Path) -> Result<serde_json::Value, codex::LookupError> {
         CODEX_RUNS.fetch_add(1, Ordering::SeqCst);
@@ -654,7 +644,7 @@ mod tests {
         assert_eq!(claude.headers()["anthropic-beta"], "oauth-2025-04-20");
         assert!(claude.body().is_none());
         assert_eq!(USER_AGENT, format!("MeterLuma/{}", env!("CARGO_PKG_VERSION")));
-        let (result, _, sent) = response("302 Found", "Location: http://127.0.0.1:9/never-follow\r\n", String::new());
+        let (result, _, sent) = response(ProviderId::Cursor, "302 Found", "Location: http://127.0.0.1:9/never-follow\r\n", String::new());
         assert!(result.err().unwrap().contains("HTTP 302"));
         assert!(sent.contains(&format!("\r\nuser-agent: meterluma/{}\r\n", env!("CARGO_PKG_VERSION"))), "{sent}");
         assert!(!sent.contains("claude"));
@@ -662,19 +652,28 @@ mod tests {
 
     #[test]
     fn http_errors_do_not_expose_response_secrets_and_throttling_is_bounded() {
-        let (result, _, _) = response("401 Unauthorized", "", "private-token private-account".into());
+        let (result, _, _) = response(ProviderId::Cursor, "401 Unauthorized", "", "private-token private-account".into());
         let error = result.err().unwrap(); assert!(error.contains("Sign in again")); assert!(!error.contains("private-"));
-        let (result, retry, _) = response("429 Too Many Requests", "Retry-After: 7\r\n", "private-token".into());
+        let (result, retry, _) = response(ProviderId::Cursor, "429 Too Many Requests", "Retry-After: 7\r\n", "private-token".into());
         assert_eq!(retry, 30); assert!(result.is_err());
-        let (_, retry, _) = response("429 Too Many Requests", "Retry-After: 172800\r\n", String::new());
+        let (_, retry, _) = response(ProviderId::Cursor, "429 Too Many Requests", "Retry-After: 172800\r\n", String::new());
         assert_eq!(retry, cooldowns::CAP_SECONDS);
     }
 
     #[test]
+    fn claude_http_429_waits_at_least_five_minutes_and_preserves_a_longer_provider_wait() {
+        for (header, seconds) in [("", 300), ("Retry-After: 0\r\n", 300), ("Retry-After: 900\r\n", 900)] {
+            let (reply, retry, _) = response(ProviderId::Claude, "429 Too Many Requests", header, String::new());
+            assert_eq!(retry, seconds);
+            assert!(reply.err().unwrap().contains(&format!("retry after {seconds} seconds")));
+        }
+    }
+
+    #[test]
     fn live_transport_preserves_missing_resets_and_rejects_oversized_payloads() {
-        let (result, retry, _) = response("200 OK", "", r#"{"planUsage":{"totalPercentUsed":42}}"#.into());
+        let (result, retry, _) = response(ProviderId::Cursor, "200 OK", "", r#"{"planUsage":{"totalPercentUsed":42}}"#.into());
         let snapshot = result.unwrap(); assert_eq!(snapshot.metrics[0].used_percent, 42.0); assert_eq!(snapshot.metrics[0].reset_at, None); assert_eq!(retry, 300);
-        let (result, _, _) = response("200 OK", "", "x".repeat(1_048_577)); assert!(result.err().unwrap().contains("large"));
+        let (result, _, _) = response(ProviderId::Cursor, "200 OK", "", "x".repeat(1_048_577)); assert!(result.err().unwrap().contains("large"));
     }
 
     #[test]

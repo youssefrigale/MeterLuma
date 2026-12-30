@@ -37,7 +37,7 @@ export const connections: Messages['connections'] = {
     connectDetail: {
       claude: 'Claude-Kontingente werden nicht angezeigt. Tage, die älter sind als die Aufbewahrungsdauer der Claude-Code-Logs (standardmäßig 30 Tage), werden als nicht aufgezeichnet markiert.',
       codex: 'MeterLuma fragt den App-Server der installierten offiziellen Codex CLI nach Ihren Limits und liest aufgezeichnete Token-Zahlen aus lokalen Codex-Sitzungs-Logs. Es wird kein Token in die Einstellungen kopiert oder an MeterLuma-Server gesendet.',
-      cursor: 'MeterLuma liest Ihre vorhandene Cursor-Anmeldung im nativen Prozess und sendet sie nur an Cursor, um Ihr monatliches Kontingent abzurufen. Es wird kein Token in die Einstellungen kopiert oder an MeterLuma-Server gesendet. Zwischengespeicherte Kontingente behalten ihren ursprünglichen Abrufzeitpunkt.',
+      cursor: 'MeterLuma liest Ihre vorhandene Cursor-Anmeldung im nativen Prozess und sendet sie nur an Cursor, um Ihr monatliches Kontingent abzurufen. Es wird kein Token in die Einstellungen kopiert oder an MeterLuma-Server gesendet. Gespeicherte Werte zeigen den Zeitpunkt der letzten Aktualisierung.',
     },
     state: {
       sampleEnabled: 'Beispieldaten aktiviert',
@@ -46,8 +46,8 @@ export const connections: Messages['connections'] = {
       localHistory: 'Verbunden · lokaler Verlauf',
       readingLocalHistory: 'Lokaler Verlauf wird gelesen…',
       localProfile: 'Lokales Profil ausgewählt',
-      rateLimitedCached: 'Rate-Limit erreicht (zwischengespeichert)',
-      cachedQuotas: 'Zwischengespeicherte Kontingente',
+      rateLimitedCached: 'Letzter Nutzungsstand · Abfragen begrenzt',
+      cachedQuotas: 'Letzter Nutzungsstand',
       connectedWithToken: 'Mit Konto-Token verbunden',
       connected: 'Verbunden',
       readingLimits: 'Abolimits werden gelesen…',

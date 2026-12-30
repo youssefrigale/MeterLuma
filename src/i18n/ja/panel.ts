@@ -8,7 +8,7 @@ export const panel: Messages['panel'] = {
   providerDetails: (name: string) => `${name} の詳細`,
   pages: { overview: '概要', costs: 'コスト', cost: 'コスト', connections: '接続', settings: '設定', help: 'ヘルプ', about: 'MeterLuma について' },
   demo: 'デモ',
-  plan: { localHistory: 'ローカル履歴', cachedQuotas: 'キャッシュ済みの利用枠', reading: '読み込み中…', rateLimited: 'レート制限中', signIn: 'サインイン', unavailable: '利用不可' },
+  plan: { localHistory: 'ローカル履歴', cachedQuotas: '前回取得した使用量', reading: '読み込み中…', rateLimited: 'レート制限中', signIn: 'サインイン', unavailable: '利用不可' },
   refreshUsage: '使用量を更新',
   status: {
     sampleDataOnly: 'サンプルデータのみ',

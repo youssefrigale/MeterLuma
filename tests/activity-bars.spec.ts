@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import { LEGAL, history, nativeBridge } from './fixtures';
 
@@ -25,7 +26,8 @@ for (const [platform, userAgent] of Object.entries(platforms)) test.describe(`${
   for (const theme of ['dark', 'light'] as const) test(`${theme} theme paints recorded activity in the brand colour`, async ({ page }) => {
     await nativeBridge(page, { settings: { legalVersion: LEGAL, theme, liveProviders: ['claude'], enabled: ['claude'] }, histories: { claude: history({ recordedDays: 10, tokens: 1000 }) } });
     await page.goto('/');
-    await page.getByRole('button', { name: 'Claude details', exact: true }).click();
+    await navigate(page, 'Claude details');
+    await page.getByRole('tab', { name: 'Models' }).click();
     const recorded = page.locator('.quick-sparkbars i:not(.unrecorded)');
     await expect(recorded).toHaveCount(10);
     const painted = await recorded.evaluateAll(bars => bars.map(bar => ({ color: getComputedStyle(bar).backgroundColor, opacity: getComputedStyle(bar).opacity })));

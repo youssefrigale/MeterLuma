@@ -2,6 +2,7 @@ import { num } from '../runtime';
 import type { Messages } from '../en';
 
 export const settings: Messages['settings'] = {
+  groups: { general: 'Geral', usage: 'Uso', providers: 'Provedores', tools: 'Extras' },
   pin: {"heading": "Fixar um medidor na barra de menus", "account": "Conta", "follow": "Seguir a visualização atual", "meter": "Período da cota"},
   refresh: {
     heading: 'Atualização automática',

@@ -2,6 +2,7 @@ import { num } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  dial: { activity: "アクティビティ", models: "モデル", weekly: "週間上限", options: (name: string) => `${name} のオプション`, toggle: "使用率と残りの割合を切り替える", today: "今日のトークン" },
   health: { short: "接続状態", heading: "接続状態", attempt: "最終試行", success: "最後に取得した日時", next: "次回の確認", refresh: "この接続を更新" },
   meter: {
     critical: '利用枠の残りがごくわずかです',
@@ -46,7 +47,7 @@ export const provider: Messages['provider'] = {
     retryRefresh: 'ライブの上限を取得できません。更新してみてください。',
     connect: '接続',
     waiting: '待機中',
-    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? '使用量の確認がレート制限されています。' : ''}${time}時点のキャッシュ済みの利用枠です${retryIn ? `。${retryIn}後に自動的に再試行します` : limited ? '。自動的に再試行します' : '。更新できません'}。`,
+    cachedNotice: (time: string, limited: boolean, retryIn: string | undefined) => `${limited ? 'サービス提供元が使用量の照会を制限しています。' : ''}前回の更新は${time}です${retryIn ? `。${retryIn}後に自動的に再試行します` : limited ? '。自動的に再試行します' : '。更新できません'}。`,
     more: (count: number) => `その他の上限（${num(count)}）`,
     lastChecked: (time: string) => `最終確認：${time}`,
   },
@@ -119,7 +120,7 @@ export const provider: Messages['provider'] = {
     localSignIn: 'ローカルの Codex サインイン',
     cachedAt: 'キャッシュ日時',
     updated: '更新日時',
-    note: '含まれる使用量、クレジット、リセットは Codex から取得します。請求額と更新日は提供されません。下のトークン履歴はこのデバイスが対象です。別のモデルプロバイダが明示されているセッションは除外されます。プロバイダのメタデータがない古いログはデバイスの使用量であり、確認済みのサブスクリプション請求ではありません。',
+    note: '含まれる使用量、クレジット、リセットは Codex から取得します。請求額と更新日は提供されません。トークン履歴はこのデバイスが対象です。別のモデルプロバイダが明示されているセッションは除外されます。プロバイダのメタデータがない古いログはデバイスの使用量であり、確認済みのサブスクリプション請求ではありません。',
   },
   claudeExtra: {
     label: 'Claude の追加使用量',

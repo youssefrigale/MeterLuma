@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 
 
@@ -23,7 +24,7 @@ test('the app is the tray panel: no dashboard pages, and old dashboard links ope
 
 test('theme and provider visibility persist after reload', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByRole('checkbox', { name: 'Cursor', exact: true }).uncheck();
   await page.getByRole('button', { name: 'light theme' }).click();
   await page.reload();
@@ -36,9 +37,9 @@ test('theme and provider visibility persist after reload', async ({ page }) => {
 
 test('live mode never presents sample data as connected accounts', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.getByRole('checkbox', { name: 'Use sample data' }).uncheck();
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByText('Keep your allowances in view.')).toBeVisible();
   await expect(page.getByRole('article')).toHaveCount(0);
   await expect(page.getByText('Live', { exact: true })).toHaveCount(0);
@@ -47,14 +48,14 @@ test('live mode never presents sample data as connected accounts', async ({ page
   // The browser preview cannot read local profiles, so connecting offers the labeled samples instead.
   await page.getByRole('button', { name: 'Connect Codex', exact: true }).click();
   await page.getByRole('dialog', { name: 'Connect in the desktop app.' }).getByRole('button', { name: 'Explore sample data' }).click();
-  await page.getByRole('button', { name: 'Overview', exact: true }).click();
+  await navigate(page, 'Overview');
   await expect(page.getByRole('article')).toHaveCount(3);
   await expect(page.getByText('Demo', { exact: true })).toBeVisible();
 });
 
 test('personal-use license is readable from Help', async ({ page }) => {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await navigate(page, 'Help');
   await expect(page.getByRole('button', { name: 'Discover Pro', exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'View license', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Free for personal use.' });

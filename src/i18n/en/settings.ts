@@ -3,6 +3,7 @@ import { num } from '../runtime';
 // The Settings page and what it controls: alerts, notifications, backups and diagnostics. Settings choice
 // buttons sit three or four to a row in a 360-point panel, so their labels must stay very short.
 export const settings = {
+  groups: { general: 'General', usage: 'Usage', providers: 'Providers', tools: 'Tools' },
   pin: {"heading": "Pin a menu bar meter", "account": "Account", "follow": "Follow current view", "meter": "Quota window"},
   refresh: {
     heading: 'Auto refresh',

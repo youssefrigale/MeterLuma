@@ -37,7 +37,7 @@ export const connections: Messages['connections'] = {
     connectDetail: {
       claude: 'Les quotas Claude ne sont pas affichés. Les jours antérieurs à la durée de conservation des journaux de Claude Code (30 jours par défaut) sont marqués comme non enregistrés.',
       codex: 'MeterLuma interroge l’app-server de la CLI Codex officielle installée pour obtenir vos limites et lit le nombre de tokens enregistré dans les journaux de session Codex locaux. Aucun jeton n’est copié dans les réglages ni envoyé aux serveurs de MeterLuma.',
-      cursor: 'MeterLuma lit votre connexion Cursor existante dans le processus natif et ne l’envoie qu’à Cursor pour récupérer votre quota mensuel. Aucun jeton n’est copié dans les réglages ni envoyé aux serveurs de MeterLuma. Les quotas en cache conservent leur heure de récupération d’origine.',
+      cursor: 'MeterLuma lit votre connexion Cursor existante dans le processus natif et ne l’envoie qu’à Cursor pour récupérer votre quota mensuel. Aucun jeton n’est copié dans les réglages ni envoyé aux serveurs de MeterLuma. Les relevés enregistrés indiquent l’heure de leur dernière mise à jour.',
     },
     state: {
       sampleEnabled: 'Données d’exemple activées',
@@ -46,8 +46,8 @@ export const connections: Messages['connections'] = {
       localHistory: 'Connecté · historique local',
       readingLocalHistory: 'Lecture de l’historique local…',
       localProfile: 'Profil local sélectionné',
-      rateLimitedCached: 'Requêtes limitées (en cache)',
-      cachedQuotas: 'Quotas en cache',
+      rateLimitedCached: 'Dernier relevé · Requêtes limitées',
+      cachedQuotas: 'Dernier relevé',
       connectedWithToken: 'Connecté avec un jeton de compte',
       connected: 'Connecté',
       readingLimits: 'Lecture des limites d’abonnement…',

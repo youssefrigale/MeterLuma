@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { expect, test, type Page } from '@playwright/test';
 import { LEGAL, history, holdNative, nativeBridge, nativeCalls, releaseNative } from './fixtures';
 
@@ -11,10 +12,10 @@ test.beforeEach(async ({ page }) => {
   await page.clock.pauseAt(new Date(start.getTime() + 1000));
 });
 
-test('fast Claude quotas and a second provider cooldown leave other allowances and scans on their own clocks', async ({ page }) => {
+test('Claude and OpenCode cooldowns leave other allowances and history scans on their own clocks', async ({ page }) => {
   await nativeBridge(page, {
     settings: { legalVersion: LEGAL, claudeLive: true, liveProviders: ['codex', 'claude'], refreshMinutes: 5, additionalConnections: [connection('deepseek'), connection('opencode')] },
-    quotas: { claude: { metrics: [{ label: 'Session', usedPercent: 80, resetIn: 3_600_000 }] }, codex: { metrics: [{ label: 'Session', usedPercent: 25, resetIn: 3_600_000 }] } },
+    quotas: { claude: { error: { code: 'rate_limited', message: 'Usage requests are rate limited.' }, retryIn: 600_000, snapshot: { metrics: [{ label: 'Session', usedPercent: 80, resetIn: 3_600_000 }] } }, codex: { metrics: [{ label: 'Session', usedPercent: 25, resetIn: 3_600_000 }] } },
     histories: { claude: history(), codex: history() },
     additional: { deepseek: balance, opencode: { error: { message: 'Usage paused' }, retryIn: 3_600_000 } },
   });
@@ -22,14 +23,10 @@ test('fast Claude quotas and a second provider cooldown leave other allowances a
   await expect(page.getByRole('button', { name: 'Refresh usage' })).toBeEnabled();
   const before = (await nativeCalls(page)).length;
   const newLookups = async () => (await nativeCalls(page)).slice(before).filter(call => ['refresh_provider', 'read_usage_history', 'refresh_additional_provider'].includes(call.command)).map(call => call.command + ':' + call.args.providerId);
-  await page.clock.runFor(30_000);
-  await expect.poll(newLookups).toEqual(['refresh_provider:claude']);
-  await page.clock.runFor(270_000);
-  const lookups = await newLookups();
-  expect(lookups.filter(call => call === 'refresh_additional_provider:deepseek')).toHaveLength(1);
-  expect(lookups).not.toContain('refresh_additional_provider:opencode');
-  expect(lookups.filter(call => call === 'read_usage_history:claude')).toHaveLength(1);
-  expect(lookups.filter(call => call === 'refresh_provider:codex')).toHaveLength(1);
+  await page.clock.runFor(300_000);
+  await expect.poll(async () => (await newLookups()).sort()).toEqual([
+    'read_usage_history:claude', 'read_usage_history:codex', 'refresh_additional_provider:deepseek', 'refresh_provider:codex',
+  ]);
 });
 
 test('a failed quota publishes its cached reading before a slow history scan and expires it with the panel hidden', async ({ page }) => {
@@ -53,8 +50,9 @@ test('an individual balance refresh is fresh, changes no other connection, and e
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], additionalConnections: [connection('deepseek'), connection('openrouter')] },
     additional: { deepseek: balance, openrouter: balance } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'DeepSeek details' }).click();
+  await navigate(page, 'DeepSeek details');
   await expect(page.locator('.quick-footer .quick-update')).toHaveAttribute('title', /Fetched/);
+  await page.getByRole('button', { name: 'DeepSeek options' }).click();
   await page.getByLabel('Connection health', { exact: true }).click();
   await expect(page.getByText('Last successful reading', { exact: true })).toBeVisible();
   const before = await calls(page, 'refresh_additional_provider', 'openrouter');

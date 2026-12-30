@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 
@@ -21,12 +22,12 @@ test(`${theme} compact tray panel and Options have no accessibility violations`,
   }
   await page.keyboard.press('Escape');
   for (const name of ['Claude details', 'Costs', 'Connections', 'Settings', 'Help']) {
-    await page.getByRole('button', { name, exact: true }).click();
+    await navigate(page, name);
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();
     expect(results.violations).toEqual([]);
   }
   for (const [view, dialog] of [['Connections', 'Connect Cursor'], ['Help', 'View license'], ['Help', 'Reset preferences']]) {
-    await page.getByRole('button', { name: view, exact: true }).click();
+    await navigate(page, view);
     await page.getByRole('button', { name: dialog, exact: true }).click();
     await expect(page.getByRole('dialog')).toBeVisible();
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21aa']).analyze();

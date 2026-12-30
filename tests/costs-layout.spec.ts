@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { LEGAL, history, nativeBridge, nativeCalls } from './fixtures';
@@ -8,7 +9,7 @@ for (const theme of ['dark', 'light']) test(`${theme} zero-value Costs has a rea
   await nativeBridge(page, { settings: { legalVersion: LEGAL, theme, liveProviders: ['claude'] }, histories: { claude: recorded } });
   await page.setViewportSize({ width: 360, height: 660 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   await expect(page.locator('.quick-cost-amount')).toHaveText('$0.00');
   await expect(page.getByText('No priced usage in this period.')).toBeVisible();
   const amount = await page.locator('.quick-cost-amount').boundingBox();
@@ -26,7 +27,7 @@ test('Cost includes Codex token usage without inventing a dollar estimate or add
     histories: { claude: history({ cost: .25 }), codex: history({ tokens: 75000 }) },
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   const codex = page.locator('.quick-cost-legend li').filter({ hasText: 'Codex' });
   for (const [range, total, tokens] of [['Today', '$0.25', '75K'], ['Yesterday', '$0.25', '75K'], ['30 Days', '$7.50', '2.3M']]) {
     await page.getByRole('button', { name: range, exact: true }).click();
@@ -46,7 +47,7 @@ test('priced Codex history contributes to the combined Cost total in every range
   });
   await page.setViewportSize({ width: 360, height: 660 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   const codex = page.locator('.quick-cost-legend li').filter({ hasText: 'Codex' });
   for (const [range, subtotal, total, excluded] of [['Today', '$0.31', '$0.56', '10'], ['Yesterday', '$0.31', '$0.56', '10'], ['30 Days', '$9.30', '$16.80', '300']]) {
     await page.getByRole('button', { name: range, exact: true }).click();
@@ -66,7 +67,7 @@ test('Costs reports the selected period’s unpriced models and each account’s
     histories: { claude: history({ cost: 1 }), codex },
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   const codexRow = page.locator('.quick-cost-legend li').filter({ hasText: 'Codex' });
   await expect(codexRow.locator('strong')).toHaveText('Not priced');
   await expect(page.locator('.quick-cost-amount')).toHaveText('$1.00');
@@ -91,7 +92,7 @@ for (const recorded of [false, true]) test(`Codex stays visible in Cost ${record
     histories: recorded ? { codex: history({ tokens: 75000 }) } : {},
   });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   const row = page.locator('.quick-cost-legend li').filter({ hasText: 'Codex' });
   await expect(row).toContainText(recorded ? 'Not priced' : 'Unavailable');
   await expect(page.locator('.quick-cost-amount')).toHaveCount(0);
@@ -117,7 +118,7 @@ for (const scenario of [
     bridge.invoke = async (command, args) => { if (command === held) await gate; return invoke(command, args); };
   }, scenario.held);
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   const row = page.locator('.quick-cost-legend li').filter({ hasText: 'Codex' });
   if (scenario.held === 'read_usage_history') await expect(row).toContainText('Reading…');
   else {
@@ -135,7 +136,7 @@ test('large costs and long account labels do not overlap at the narrow panel wid
   await nativeBridge(page, { settings: { legalVersion: LEGAL, theme: 'dark', profiles: [{ key: 'work', providerId: 'claude', label: 'Personal account with a deliberately long label', directory: 'C:/fixture/history' }] }, histories: { claude: history({ cost: 123456.78 }) } });
   await page.setViewportSize({ width: 320, height: 660 });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Costs', exact: true }).click();
+  await navigate(page, 'Costs');
   await expect(page.locator('.quick-cost-amount')).toHaveText('$123,456.78');
   const label = await page.locator('.quick-cost-legend li > span').boundingBox();
   const amount = await page.locator('.quick-cost-legend strong').boundingBox();
@@ -156,9 +157,11 @@ test('navigation keeps the panel and footer fixed and never requests a different
   const initial = (await nativeCalls(page)).filter(call => call.command === 'resize_quick');
   expect(initial.length).toBeGreaterThan(0);
   for (const name of ['Claude details', 'Costs', 'Help', 'Connections', 'Settings', 'Overview']) {
-    await page.getByRole('button', { name, exact: true }).click();
+    await navigate(page, name);
     expect(await page.locator('.quick-view').boundingBox()).toEqual(panel);
-    expect(await page.locator('.quick-footer').boundingBox()).toEqual(footer);
+    const current = await page.locator('.quick-footer').boundingBox();
+    expect(current!.y + current!.height).toBe(footer!.y + footer!.height);
+    expect(current).toEqual(footer);
   }
   expect((await nativeCalls(page)).filter(call => call.command === 'resize_quick')).toEqual(initial);
 });

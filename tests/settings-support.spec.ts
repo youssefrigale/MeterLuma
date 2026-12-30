@@ -1,3 +1,4 @@
+import { navigate } from './navigation';
 import { test, expect, type Page } from '@playwright/test';
 import { LEGAL, SETTINGS_KEY, nativeBridge, nativeCalls, history, countCalls } from './fixtures';
 
@@ -13,7 +14,7 @@ test('preferences export round-trips with preview, cancellation and undo while c
   const privateSettings = { additionalProviderOrder: ['zed', 'deepseek'], expandedCards: ['core:codex:codex'], notifications: { enabled: false, low: false, thresholds: true, pace: true, resetMinutes: 60 }, legalVersion: LEGAL, claudeLive: true, liveProviders: ['codex'], tokenProviders: ['codex'], ignoredLocalProviders: ['cursor'], profiles: [{ key: 'private_profile', providerId: 'claude', label: 'PRIVATE_ACCOUNT', directory: '/private/PRIVATE_PATH', paused: true }], alerts: [{ key: 'threshold_rule', providerId: 'codex', threshold: 80, enabled: true }], additionalConnections: [{ id: 'deepseek', label: 'PRIVATE_LABEL', consentVersion: 1, enabled: false }] };
   await nativeBridge(page, { settings: { ...preferences, ...privateSettings }, quotas: { codex: { metrics: [{ label: 'Weekly', usedPercent: 10, resetIn: 3_600_000 }] } } });
   await page.goto('/');
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Settings');
   await page.screenshot({ path: testInfo.outputPath('desktop-controls.png') });
   await page.getByRole('button', { name: 'Export preferences', exact: true }).click();
   const backup = await supportExport(page, 'preferences');
@@ -53,7 +54,7 @@ for (const [name, file] of [
   ['oversized UTF-8', 'é'.repeat(40_000)],
 ]) test(`a ${name} preference file cannot change saved settings`, async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, preferenceImport: file });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   const before = await savedSettings(page);
   await page.getByRole('button', { name: 'Import preferences', exact: true }).click();
   await expect(page.getByText('Choose a valid MeterLuma preferences JSON file, up to 64 KiB. No settings were changed.')).toBeVisible();
@@ -63,7 +64,7 @@ for (const [name, file] of [
 
 for (const response of ['cancel', 'fail'] as const) test(`a ${response} preferences export does not claim a saved file`, async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, supportExport: response });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   await page.getByRole('button', { name: 'Export preferences', exact: true }).click();
   await expect(page.getByText(response === 'cancel' ? 'Export cancelled.' : 'Preferences could not be saved. Try exporting again.')).toBeVisible();
 });
@@ -77,7 +78,7 @@ test('diagnostics contain bounded lookup outcomes without account data, errors o
     additional: { deepseek: { amounts: [{ label: 'PRIVATE_AMOUNT', value: 874321.11, currency: 'USD', unit: '' }], notice: 'PRIVATE_RESPONSE' } },
   });
   await page.goto('/'); await expect(page.getByRole('button', { name: 'Refresh usage', exact: true })).toBeEnabled();
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
+  await navigate(page, 'Help');
   await page.getByRole('button', { name: 'Export diagnostics', exact: true }).click();
   const first = await supportExport(page, 'diagnostics'); const report = JSON.parse(first);
   await page.getByText('Preview diagnostics', { exact: true }).click();
@@ -107,14 +108,14 @@ test('diagnostics contain bounded lookup outcomes without account data, errors o
 
 for (const initiallyEnabled of [false, true]) test(`start at login reads the system's ${initiallyEnabled ? 'enabled' : 'disabled'} state and changes only on request`, async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, startupEnabled: initiallyEnabled });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   const startup = page.getByRole('checkbox', { name: 'Open MeterLuma when you log in', exact: true });
   await expect(startup).toBeEnabled(); await expect(startup).toBeChecked({ checked: initiallyEnabled });
   expect(await countCalls(page, 'set_startup_enabled')).toBe(0);
   await startup.click(); await expect(startup).toBeChecked({ checked: !initiallyEnabled });
   expect((await nativeCalls(page)).find(call => call.command === 'set_startup_enabled')!.args).toEqual({ enabled: !initiallyEnabled });
-  await page.getByRole('button', { name: 'Help', exact: true }).click();
-  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await navigate(page, 'Help');
+  await navigate(page, 'Settings');
   await expect(startup).toBeChecked({ checked: !initiallyEnabled });
   await page.getByRole('button', { name: 'Export preferences', exact: true }).click();
   expect(await supportExport(page, 'preferences')).not.toMatch(/startup|autostart/i);
@@ -122,7 +123,7 @@ for (const initiallyEnabled of [false, true]) test(`start at login reads the sys
 
 for (const failure of ['read', 'write'] as const) test(`a login setting ${failure} failure is explicit and does not invent an enabled state`, async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, startupError: failure });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   const startup = page.getByRole('checkbox', { name: 'Open MeterLuma when you log in', exact: true });
   if (failure === 'read') { await expect(startup).toBeDisabled(); await expect(page.getByRole('button', { name: 'Check login setting again', exact: true })).toBeVisible(); }
   else { await expect(startup).toBeEnabled(); await startup.click(); await expect(startup).not.toBeChecked(); await expect(page.getByText('The system login setting could not be changed. Check permissions and try again.')).toBeVisible(); }
@@ -130,7 +131,7 @@ for (const failure of ['read', 'write'] as const) test(`a login setting ${failur
 
 test('a custom panel shortcut is opt-in, survives imports and reloads, and can be removed', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, preferenceImport: preferenceDocument() });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   expect(await countCalls(page, 'set_panel_shortcut')).toBe(0);
   await page.getByRole('combobox', { name: 'Shortcut modifiers' }).click();
   await page.getByRole('option', { name: 'Command / Ctrl + Alt', exact: true }).click();
@@ -143,7 +144,7 @@ test('a custom panel shortcut is opt-in, survives imports and reloads, and can b
   expect((await savedSettings(page)).panelShortcut).toBe('CommandOrControl+Alt+K');
   await page.getByRole('button', { name: 'Export preferences', exact: true }).click();
   expect(await supportExport(page, 'preferences')).not.toContain('panelShortcut');
-  await page.reload(); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.reload(); await navigate(page, 'Settings');
   await expect(page.getByText('Active: Command / Ctrl+Alt+K', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Remove shortcut', exact: true }).click();
   await expect(page.getByText('No keyboard shortcut is active.')).toBeVisible();
@@ -152,7 +153,7 @@ test('a custom panel shortcut is opt-in, survives imports and reloads, and can b
 
 test('a conflicting panel shortcut keeps the working key and reports the conflict', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [], panelShortcut: 'CommandOrControl+Shift+M' }, shortcutConflict: 'CommandOrControl+Shift+K' });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   await expect(page.getByText('Active: Command / Ctrl+Shift+M', { exact: true })).toBeVisible();
   await page.getByRole('textbox', { name: 'Shortcut letter' }).fill('K');
   await page.getByRole('button', { name: 'Apply shortcut', exact: true }).click();
@@ -163,7 +164,7 @@ test('a conflicting panel shortcut keeps the working key and reports the conflic
 
 test('restoring a saved shortcut cannot overwrite preferences changed while native registration is pending', async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [], theme: 'dark', panelShortcut: 'CommandOrControl+Shift+M' }, holdShortcut: true });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   await expect.poll(() => countCalls(page, 'set_panel_shortcut')).toBe(1);
   await page.getByRole('button', { name: 'light theme', exact: true }).click();
   const updated = await savedSettings(page);
@@ -174,15 +175,16 @@ test('restoring a saved shortcut cannot overwrite preferences changed while nati
 
 for (const failed of [false, true]) test(`keep panel open ${failed ? 'reports a native failure' : 'changes only on request and remains set across navigation'}`, async ({ page }) => {
   await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, panelError: failed });
-  await page.goto('/'); await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.goto('/'); await navigate(page, 'Settings');
   const pinned = page.getByRole('checkbox', { name: 'Keep usage visible above other apps', exact: true });
   await expect(pinned).toBeEnabled(); await expect(pinned).not.toBeChecked();
   expect(await countCalls(page, 'set_panel_pinned')).toBe(0);
   await pinned.click(); await expect(pinned).toBeChecked({ checked: !failed });
   if (failed) await expect(page.getByText('The panel setting could not be changed. Try again.')).toBeVisible();
   else {
-    await page.getByRole('button', { name: 'Help', exact: true }).click();
-    await page.getByRole('button', { name: 'Settings', exact: true }).click();
+    await page.getByRole('button', { name: 'Panel navigation' }).click();
+    await navigate(page, 'Help');
+    await navigate(page, 'Settings');
     await expect(pinned).toBeChecked();
     await page.getByRole('button', { name: 'Export preferences', exact: true }).click();
     expect(await supportExport(page, 'preferences')).not.toMatch(/pinned|panelPinned/i);

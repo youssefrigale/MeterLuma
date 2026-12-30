@@ -1,4 +1,7 @@
-use crate::{tray_status::WINDOWS_READING_TRAY_ID, windows_reading_icon};
+use crate::{
+    tray_status::WINDOWS_READING_TRAY_ID,
+    windows_reading_icon::{self, BadgeFrame, Highlight},
+};
 use std::cell::{Cell, OnceCell, RefCell};
 use tauri::{
     menu::{ContextMenu, Menu},
@@ -11,10 +14,15 @@ use windows::{
             GetLastError, ERROR_CLASS_ALREADY_EXISTS, HWND, LPARAM, LRESULT, RECT, WPARAM,
         },
         Graphics::Gdi::*,
-        System::LibraryLoader::GetModuleHandleW,
+        System::{
+            LibraryLoader::GetModuleHandleW,
+            Registry::{RegGetValueW, HKEY_CURRENT_USER, RRF_RT_REG_DWORD},
+        },
         UI::{
             Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK},
+            Controls::WM_MOUSELEAVE,
             HiDpi::GetDpiForWindow,
+            Input::KeyboardAndMouse::{TrackMouseEvent, TME_LEAVE, TRACKMOUSEEVENT},
             Shell::{
                 SHAppBarMessage, SHQueryUserNotificationState, ABM_GETSTATE, ABS_AUTOHIDE,
                 APPBARDATA, QUNS_PRESENTATION_MODE, QUNS_RUNNING_D3D_FULL_SCREEN,
@@ -35,6 +43,7 @@ thread_local! {
     static SHELL_HOOKS: OnceCell<[ShellHook; 2]> = const { OnceCell::new() };
     static LABEL: RefCell<Option<String>> = const { RefCell::new(None) };
     static PAINTED: RefCell<Option<BadgeFrame>> = const { RefCell::new(None) };
+    static HIGHLIGHT: Cell<Highlight> = const { Cell::new(Highlight::Idle) };
     static IGNORE_LEFT_RELEASE: Cell<bool> = const { Cell::new(false) };
 }
 
@@ -196,14 +205,6 @@ unsafe extern "system" fn check_tray_order(window: HWND, order: LPARAM) -> BOOL 
     BOOL::from(!order.covered && window != order.badge)
 }
 
-#[derive(PartialEq)]
-struct BadgeFrame {
-    rect: RECT,
-    label: String,
-    dpi: i32,
-    text_left: i32,
-}
-
 fn badge_frame(app: &AppHandle, label: String) -> Option<BadgeFrame> {
     let taskbar = taskbar_window()?;
     if !taskbar_shown(taskbar)
@@ -223,6 +224,7 @@ fn badge_frame(app: &AppHandle, label: String) -> Option<BadgeFrame> {
         label,
         dpi,
         text_left,
+        highlight: HIGHLIGHT.get(),
     })
 }
 
@@ -353,6 +355,7 @@ fn current_frame() -> Option<BadgeFrame> {
 }
 
 fn hide_badge(window: HWND) {
+    HIGHLIGHT.set(Highlight::Idle);
     if unsafe { IsWindowVisible(window).as_bool() } {
         unsafe {
             let _ = ShowWindow(window, SW_HIDE);
@@ -365,6 +368,7 @@ unsafe fn create_badge() -> Result<HWND> {
     let class = WNDCLASSW {
         style: CS_DBLCLKS,
         hInstance: instance,
+        hCursor: LoadCursorW(None, IDC_ARROW)?,
         lpfnWndProc: Some(badge_proc),
         lpszClassName: BADGE_CLASS,
         ..Default::default()
@@ -389,13 +393,7 @@ unsafe fn create_badge() -> Result<HWND> {
 }
 
 unsafe fn paint_frame(window: HWND, frame: &BadgeFrame) -> Result<()> {
-    windows_reading_icon::paint_overlay(
-        window,
-        frame.rect,
-        &frame.label,
-        frame.dpi,
-        frame.text_left,
-    )?;
+    windows_reading_icon::paint_overlay(window, frame)?;
     let text: Vec<_> = frame
         .label
         .encode_utf16()
@@ -495,6 +493,45 @@ fn mouse_click(message: u32, ignore_left_release: &Cell<bool>) -> Option<BadgeCl
     }
 }
 
+fn taskbar_highlight() -> Highlight {
+    // Windows lets the taskbar and apps use different themes.
+    let mut light = 0u32;
+    let mut bytes = size_of::<u32>() as u32;
+    let status = unsafe {
+        RegGetValueW(
+            HKEY_CURRENT_USER,
+            w!(r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"),
+            w!("SystemUsesLightTheme"),
+            RRF_RT_REG_DWORD,
+            None,
+            Some((&raw mut light).cast()),
+            Some(&mut bytes),
+        )
+    };
+    if status.is_ok() && light != 0 {
+        Highlight::OnLight
+    } else {
+        Highlight::OnDark
+    }
+}
+
+fn enter_badge(window: HWND) {
+    if HIGHLIGHT.get() != Highlight::Idle {
+        return;
+    }
+    let mut tracking = TRACKMOUSEEVENT {
+        cbSize: size_of::<TRACKMOUSEEVENT>() as u32,
+        dwFlags: TME_LEAVE,
+        hwndTrack: window,
+        ..Default::default()
+    };
+    // Never leave a highlight stuck if the shell is already hiding the badge.
+    if unsafe { TrackMouseEvent(&mut tracking) }.is_ok() {
+        HIGHLIGHT.set(taskbar_highlight());
+        refresh_badge(window);
+    }
+}
+
 unsafe extern "system" fn badge_proc(
     window: HWND,
     message: u32,
@@ -503,6 +540,16 @@ unsafe extern "system" fn badge_proc(
 ) -> LRESULT {
     match message {
         WM_MOUSEACTIVATE => LRESULT(MA_NOACTIVATE as isize),
+        WM_MOUSEMOVE => {
+            enter_badge(window);
+            LRESULT(0)
+        }
+        WM_MOUSELEAVE => {
+            if HIGHLIGHT.replace(Highlight::Idle) != Highlight::Idle {
+                refresh_badge(window);
+            }
+            LRESULT(0)
+        }
         WM_TIMER if word.0 == BADGE_TIMER => {
             refresh_badge(window);
             LRESULT(0)

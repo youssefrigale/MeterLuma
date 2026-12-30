@@ -8,7 +8,7 @@
 A menu-bar and system-tray companion for your AI tools.</p>
 
 <p align="center">
-  macOS & Windows · Version 0.1.5 · Free for personal use
+  macOS & Windows · Version 0.1.6 · Free for personal use
 </p>
 
 <p align="center">
@@ -22,17 +22,19 @@ A menu-bar and system-tray companion for your AI tools.</p>
 
 MeterLuma brings usage limits, reset times and recorded token activity into a compact desktop popup. Use your existing local provider connections, check your allowance, and get back to work.
 
-[Download MeterLuma 0.1.5](#availability) for macOS or Windows. Both installers are **unsigned**. See the first-launch instructions below.
+[Download MeterLuma 0.1.6](#availability) for macOS or Windows. Both installers are **unsigned**. See the first-launch instructions below.
 
 Help and diagnostics display a source fingerprint for each build. The [release checklist](docs/launch.md) and [provider verification matrix](docs/provider-verification.md) track platform and provider coverage.
 
 <p align="center">
-  <img src="docs/assets/overview-dark.png" width="360" alt="MeterLuma development Overview with its yellow ring logo and sample Claude, Codex and OpenCode allowances">
-  <br><sub>Current development preview. All displayed values are sample data.</sub>
+  <img src="docs/assets/overview-dark.png" width="360" alt="MeterLuma Overview with sample Claude, Codex and Cursor allowances">
+  <br><sub>Overview with sample data.</sub>
 </p>
 
 ## Features
 
+- **Quick navigation.** Use the top-left menu to switch providers or open Overview, Costs, Connections, Help and Settings. On Overview, select an account logo to open that profile.
+- **Allowance dial.** When a provider reports a quota, select the percentage to switch between used and remaining without changing your saved preference.
 - **Usage at a glance.** Overview highlights accounts with 25% or less remaining. Select one to see its live quota windows and reset times. On Mac, pin a particular account and window or show up to five providers in the menu bar. On Windows, the selected provider logo and its remaining percentage share one tray control when both MeterLuma slots are visible and adjacent.
 - **Existing local connections.** Detect Claude Code history, a signed-in Codex CLI and Cursor desktop profiles after the connection notice. No separate MeterLuma account is required.
 - **Recorded activity.** Explore 30, 90 or 365 days of available Claude Code and Codex history, token trends and model breakdowns.
@@ -117,12 +119,12 @@ Read the full [privacy information](PRIVACY.md) before connecting a provider. Ke
 
 The [website](https://meterluma.com) introduces the desktop app, its providers and an interactive preview using sample data.
 
-MeterLuma 0.1.5 is free for personal use on macOS and Windows.
+MeterLuma 0.1.6 is free for personal use on macOS and Windows.
 
 | Platform | Requirements | Download |
 | --- | --- | --- |
-| macOS | macOS 13 Ventura or later, Apple silicon or Intel | [MeterLuma_0.1.5_universal.dmg](https://downloads.meterluma.com/0.1.5/MeterLuma_0.1.5_universal.dmg) |
-| Windows | Windows 10 or 11, x64 | [MeterLuma_0.1.5_x64-setup.exe](https://downloads.meterluma.com/0.1.5/MeterLuma_0.1.5_x64-setup.exe) |
+| macOS | macOS 13 Ventura or later, Apple silicon or Intel | [MeterLuma_0.1.6_universal.dmg](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_universal.dmg) |
+| Windows | Windows 10 or 11, x64 | [MeterLuma_0.1.6_x64-setup.exe](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_x64-setup.exe) |
 
 On a Mac you can also install it with [Homebrew](https://github.com/MeterLuma/homebrew-tap):
 
@@ -132,7 +134,7 @@ brew install --cask meterluma/tap/meterluma
 
 To show the Windows percentage, enable both MeterLuma tray entries and place the provider icon immediately to the left of the **MeterLuma %** slot. MeterLuma shows the provider icon alone if the two slots aren’t next to each other or the taskbar uses auto-hide.
 
-Verify either installer in the [setup guide](https://meterluma.com/setup/) or with [SHA256SUMS.txt](https://downloads.meterluma.com/0.1.5/SHA256SUMS.txt). The same files are attached to the [GitHub release](https://github.com/youssefrigale/MeterLuma/releases/latest).
+Verify either installer in the [setup guide](https://meterluma.com/setup/) or with [SHA256SUMS.txt](https://downloads.meterluma.com/0.1.6/SHA256SUMS.txt). The same files are attached to the [GitHub release](https://github.com/youssefrigale/MeterLuma/releases/latest).
 
 Both installers are **unsigned**:
 
