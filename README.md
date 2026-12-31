@@ -1,53 +1,64 @@
 <p align="center">
-  <img src="docs/assets/mark.svg" width="88" height="88" alt="MeterLuma">
-</p>
-
-<h1 align="center">MeterLuma</h1>
-
-<p align="center"><strong>All your AI usage, one glance.</strong><br>
-A menu-bar and system-tray companion for your AI tools.</p>
-
-<p align="center">
-  macOS & Windows · Version 0.1.6 · Free for personal use
+  <a href="https://meterluma.com/"><img src="docs/assets/meterluma.png" width="100%" alt="MeterLuma for Mac and Windows. A sample Codex account has 78% of its weekly limit left and resets in 5 days and 1 hour."></a>
 </p>
 
 <p align="center">
-  <a href="https://meterluma.com">Website</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#supported-providers">Providers</a> ·
-  <a href="#availability">Availability</a> ·
-  <a href="PRIVACY.md">Privacy</a> ·
-  <a href="LICENSE">License</a>
+  <a href="#availability"><strong>Download</strong></a> &nbsp;·&nbsp;
+  <a href="https://meterluma.com/">Try the interactive preview</a> &nbsp;·&nbsp;
+  <a href="https://www.youtube.com/shorts/fq5unMJ4Ddw">Watch the demo</a> &nbsp;·&nbsp;
+  <a href="#supported-providers">Providers</a> &nbsp;·&nbsp;
+  <a href="#privacy">Privacy</a>
 </p>
 
-MeterLuma brings usage limits, reset times and recorded token activity into a compact desktop popup. Use your existing local provider connections, check your allowance, and get back to work.
+**MeterLuma** shows how much usage you have left in Codex, Claude Code and Cursor right in your Mac menu bar or Windows system tray. Click the percentage to see when your limits reset, compare accounts and explore token usage by model.
 
-[Download MeterLuma 0.1.6](#availability) for macOS or Windows. Both installers are **unsigned**. See the first-launch instructions below.
+## Availability
 
-Help and diagnostics display a source fingerprint for each build. The [release checklist](docs/launch.md) and [provider verification matrix](docs/provider-verification.md) track platform and provider coverage.
+**MeterLuma 0.1.6** is free for personal use. Both installers are **unsigned**. [Verify your download](https://meterluma.com/setup/) with the [published checksums](https://downloads.meterluma.com/0.1.6/SHA256SUMS.txt) before opening it.
 
-<p align="center">
-  <img src="docs/assets/overview-dark.png" width="360" alt="MeterLuma Overview with sample Claude, Codex and Cursor allowances">
-  <br><sub>Overview with sample data.</sub>
-</p>
+| Platform | Download | First launch |
+| --- | --- | --- |
+| macOS 13+ · Apple silicon and Intel | [Universal DMG](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_universal.dmg) | Drag MeterLuma into Applications and open it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**. |
+| Windows 10 and 11 · x64 | [Windows installer](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_x64-setup.exe) | If SmartScreen appears, choose **More info → Run anyway**. The installer adds WebView2 if needed. |
+
+Prefer [Homebrew](https://github.com/MeterLuma/homebrew-tap) on Mac? The same unsigned build and first-launch steps apply.
+
+```sh
+brew install --cask meterluma/tap/meterluma
+```
+
+You can also find the installers on [GitHub Releases](https://github.com/youssefrigale/MeterLuma/releases/latest). MeterLuma verifies updates with the project's signing key and asks before installing.
+
+## First steps
+
+1. **Connect an account.** Review the connection notice, then open **Connections** to choose a local profile. You can use your existing sign-in without creating a MeterLuma account.
+2. **Choose a reading.** Select a provider from the top-left menu. Click the dial to switch between the amount left and the amount used. Your saved preference stays the same.
+3. **Keep it visible.** On Mac, pin a quota window or choose up to five providers under **Settings → Menu bar providers**. On Windows, show both tray entries and place the provider icon immediately to the left of **MeterLuma %**. If the slots are separated or the taskbar auto-hides, only the icon appears.
 
 ## Features
 
-- **Quick navigation.** Use the top-left menu to switch providers or open Overview, Costs, Connections, Help and Settings. On Overview, select an account logo to open that profile.
-- **Allowance dial.** When a provider reports a quota, select the percentage to switch between used and remaining without changing your saved preference.
-- **Usage at a glance.** Overview highlights accounts with 25% or less remaining. Select one to see its live quota windows and reset times. On Mac, pin a particular account and window or show up to five providers in the menu bar. On Windows, the selected provider logo and its remaining percentage share one tray control when both MeterLuma slots are visible and adjacent.
-- **Existing local connections.** Detect Claude Code history, a signed-in Codex CLI and Cursor desktop profiles after the connection notice. No separate MeterLuma account is required.
-- **Recorded activity.** Explore 30, 90 or 365 days of available Claude Code and Codex history, token trends and model breakdowns.
-- **Multiple profiles.** Keep supported local profile folders separate and give them readable labels.
-- **Quota alerts.** Set per-account thresholds for providers that report live quota percentages. You can also enable desktop notifications in macOS or Windows.
-- **Local exports.** Save recorded usage as CSV or JSON through the system save dialog.
-- **Your display preferences.** Choose among seven interface languages, light or dark appearance, allowance direction, reset-time format and refresh interval. Money and dates follow your language and region.
+<p align="center">
+  <img src="docs/assets/overview-dark.png" width="350" alt="Overview showing Claude session and weekly limits, Codex weekly usage and Cursor monthly usage">
+  <br><sub>Three accounts in Overview, shown with sample data.</sub>
+</p>
+
+- **Plan around resets.** Overview highlights accounts with 25% or less remaining. Choose a threshold for each account and enable desktop alerts for live quotas.
+- **Compare models.** Review 30, 90 or 365 days of recorded Claude Code and Codex activity. Export usage as CSV or JSON.
+- **Keep profiles separate.** Name each profile and select its logo in Overview to open that account.
+- **Customize the panel.** Choose a light or dark theme, reset-time format and refresh interval. The interface supports English, French, Arabic, Spanish, Japanese, Brazilian Portuguese and German. Dates and currency follow your language and region.
 
 ## Supported providers
 
-The core connections are **Claude Code** (local history, with optional live session/weekly limits), **Codex** (subscription limits and local history), and **Cursor** (monthly allowance through an unofficial endpoint).
+| Provider | What you can check | How to connect |
+| --- | --- | --- |
+| **Codex** | Subscription limits, reset times and local token history | Sign in to the Codex CLI. |
+| **Claude Code** | Local token history, plus optional live session and weekly limits | Select a local profile. For quotas, choose **Enable live Claude usage** in Connections. |
+| **Cursor** | Monthly allowance from an unofficial endpoint that may change | Use a signed-in Cursor desktop profile. |
 
-The additional integrations below are opt-in. Available data depends on the provider and your connection.
+<details>
+<summary><strong>42 more integrations and how to connect them</strong></summary>
+
+These integrations are opt-in. Available data depends on the provider and your connection.
 
 | Provider | Data available | Connection |
 | --- | --- | --- |
@@ -94,13 +105,15 @@ The additional integrations below are opt-in. Available data depends on the prov
 | **pi** | Local Pi session token records, including cache warming and compaction. No account quota or billing inference. | No key required |
 | **Xal** | Token counts from the local Xal usage ledger. No account limits or network requests. | No key required |
 
-**Research only:** Microsoft Copilot, Duck.ai. Tracking is unavailable; these are not working connections.
+Microsoft Copilot and Duck.ai are under research. Neither is available as a connection.
 
-Provider data can be unavailable, expired or rate limited. Cached results retain their original fetch time. Cursor's undocumented endpoint may change independently of MeterLuma.
+</details>
 
-History covers logs that still exist on the selected device and profile. Missing days are marked **Not recorded**. Local history and saved plan labels do not establish whether a subscription is active, paused or paid.
+### Reading the numbers
 
-The Costs view estimates the API-equivalent value of recorded tokens using the bundled price table. **These estimates are not your subscription bill or actual provider charges.**
+- **Cached** readings keep their original fetch time. Providers may temporarily limit requests or stop returning a value.
+- **Not recorded** means the selected profile has no local logs for that day. History and saved plan names cannot confirm whether a subscription is active.
+- **Estimated API value** uses the bundled price table to value recorded tokens. Check your provider for actual charges.
 
 ## Privacy
 
@@ -108,53 +121,23 @@ MeterLuma has no analytics, advertising, publisher account service or cloud sync
 
 - Local logs are processed on your device for usage metadata.
 - Provider requests run in the native app. Credentials are sent only to the relevant provider endpoint or handled by its installed CLI.
-- A signed provider list from downloads.meterluma.com can fix an additional provider's request address on its own official host between releases; it never changes where credentials are sent.
-- Optional account tokens use macOS Keychain or Windows account-bound DPAPI storage, rather than WebView preferences.
+- A signed provider list from downloads.meterluma.com can fix an additional provider's request address on its own official host between releases. It never changes where credentials are sent.
+- Optional account tokens use macOS Keychain or Windows account-bound DPAPI storage.
 - Exports omit credentials, profile directory paths and conversation content.
 - Disconnecting in MeterLuma does not sign you out of the provider or delete its original logs.
 
 Read the full [privacy information](PRIVACY.md) before connecting a provider. Keep tokens and unredacted usage exports out of issues and screenshots.
 
-## Availability
-
-The [website](https://meterluma.com) introduces the desktop app, its providers and an interactive preview using sample data.
-
-MeterLuma 0.1.6 is free for personal use on macOS and Windows.
-
-| Platform | Requirements | Download |
-| --- | --- | --- |
-| macOS | macOS 13 Ventura or later, Apple silicon or Intel | [MeterLuma_0.1.6_universal.dmg](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_universal.dmg) |
-| Windows | Windows 10 or 11, x64 | [MeterLuma_0.1.6_x64-setup.exe](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_x64-setup.exe) |
-
-On a Mac you can also install it with [Homebrew](https://github.com/MeterLuma/homebrew-tap):
-
-```sh
-brew install --cask meterluma/tap/meterluma
-```
-
-To show the Windows percentage, enable both MeterLuma tray entries and place the provider icon immediately to the left of the **MeterLuma %** slot. MeterLuma shows the provider icon alone if the two slots aren’t next to each other or the taskbar uses auto-hide.
-
-Verify either installer in the [setup guide](https://meterluma.com/setup/) or with [SHA256SUMS.txt](https://downloads.meterluma.com/0.1.6/SHA256SUMS.txt). The same files are attached to the [GitHub release](https://github.com/youssefrigale/MeterLuma/releases/latest).
-
-Both installers are **unsigned**:
-
-- **macOS:** open the disk image and drag MeterLuma to Applications, or install it with Homebrew. The first time you open it, macOS says it cannot verify the developer. Open **System Settings → Privacy & Security**, then choose **Open Anyway** next to the MeterLuma message.
-- **Windows:** if SmartScreen shows "Windows protected your PC", choose **More info → Run anyway**. The installer is per-user and downloads Microsoft WebView2 if it is missing.
-
-MeterLuma checks for updates signed with the project's update key and asks before installing one. Use is limited to personal, noncommercial purposes; selling, commercial use and redistribution are not permitted.
-
-Working on the app? See the [developer guide](docs/development.md) for source setup, builds and checks.
-
 ## Documentation
 
-- [Privacy and local data handling](PRIVACY.md)
-- [Changelog](CHANGELOG.md)
-- [Developer setup and checks](docs/development.md)
-- [Build and release process](docs/release-process.md)
-- [Beta testing](docs/beta-testing.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.txt)
+| I want to… | Start here |
+| --- | --- |
+| Install or update MeterLuma | [Setup guide](https://meterluma.com/setup/) · [Changelog](CHANGELOG.md) |
+| Build or test the app | [Developer guide](docs/development.md) · [Beta testing](docs/beta-testing.md) |
+| Check release and provider coverage | [Release process](docs/release-process.md) · [Launch checklist](docs/launch.md) · [Provider verification](docs/provider-verification.md) |
+| Review licenses | [Personal use license](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.txt) |
 
-Report reproducible bugs through [GitHub Issues](https://github.com/youssefrigale/MeterLuma/issues), including your operating system, app version and steps to reproduce. For a possible credential exposure, do not post the credential publicly.
+[Report a bug](https://github.com/youssefrigale/MeterLuma/issues) with your operating system, app version and steps to reproduce it. Help and diagnostics show a build fingerprint you can include. Keep credentials and private account details out of public reports.
 
 ## License and attribution
 
