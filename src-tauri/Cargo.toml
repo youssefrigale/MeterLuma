@@ -1,6 +1,6 @@
 [package]
 name = "meterluma"
-version = "0.1.7"
+version = "0.1.8"
 description = "All your AI usage, one glance."
 license-file = "../LICENSE"
 edition = "2021"

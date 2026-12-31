@@ -14,12 +14,12 @@
 
 ## Availability
 
-**MeterLuma 0.1.7** is free for personal use. Both installers are **unsigned**. [Verify your download](https://meterluma.com/setup/) with the [published checksums](https://downloads.meterluma.com/0.1.7/SHA256SUMS.txt) before opening it.
+**MeterLuma 0.1.8** is free for personal use. Both installers are **unsigned**. [Verify your download](https://meterluma.com/setup/) with the [published checksums](https://downloads.meterluma.com/0.1.8/SHA256SUMS.txt) before opening it.
 
 | Platform | Download | First launch |
 | --- | --- | --- |
-| macOS 13+ · Apple silicon and Intel | [Universal DMG](https://downloads.meterluma.com/0.1.7/MeterLuma_0.1.7_universal.dmg) | Drag MeterLuma into Applications and open it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**. |
-| Windows 10 and 11 · x64 | [Windows installer](https://downloads.meterluma.com/0.1.7/MeterLuma_0.1.7_x64-setup.exe) | If SmartScreen appears, choose **More info → Run anyway**. The installer adds WebView2 if needed. |
+| macOS 13+ · Apple silicon and Intel | [Universal DMG](https://downloads.meterluma.com/0.1.8/MeterLuma_0.1.8_universal.dmg) | Drag MeterLuma into Applications and open it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**. |
+| Windows 10 and 11 · x64 | [Windows installer](https://downloads.meterluma.com/0.1.8/MeterLuma_0.1.8_x64-setup.exe) | If SmartScreen appears, choose **More info → Run anyway**. The installer adds WebView2 if needed. |
 
 Prefer [Homebrew](https://github.com/MeterLuma/homebrew-tap) on Mac? The same unsigned build and first-launch steps apply.
 

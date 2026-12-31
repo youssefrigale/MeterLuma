@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.8 (2026-12-31)
+
+- Fixed the uneven background behind notification settings in dark mode on macOS and Windows.
+- Aligned the actions below the notification options and added a chevron that shows when notification history is open. Your alert thresholds and permissions stay the same.
+
 ## 0.1.7 (2026-12-31)
 
 - Set an alert for a specific quota window, such as Codex Weekly. Choose how much you want left or how much you have used. Existing alerts keep their settings.
