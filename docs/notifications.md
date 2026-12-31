@@ -1,8 +1,14 @@
 # Desktop usage notifications
 
-In this development build, **Settings → Desktop notifications** controls native notifications in the bundled Mac app and installed Windows desktop app. Notifications start off. macOS can request permission when you enable them. On Windows, MeterLuma checks the system setting for the installed app. If blocked, open system notification settings, allow MeterLuma, then choose **Check notification settings again**. Preference imports and resets preserve this computer’s opt-in.
+**Settings → Tools → Desktop notifications** controls native notifications in the bundled Mac app and installed Windows desktop app. Notifications start off. macOS can request permission when you enable them or send a test. On Windows, MeterLuma checks the system setting for the installed app. If blocked, open system notification settings, allow MeterLuma, then choose **Check notification settings again**. Preference imports and resets preserve this computer’s opt-in.
 
-## What fires
+## Send a test
+
+Select **Send test notification** to preview a Codex weekly alert with 20% left and a reset in 2 days and 3 hours. The title identifies it as a test. It works even with automatic notifications off. It uses no account data, makes no provider requests and leaves the timing and history of real alerts unchanged.
+
+After the system accepts the request, the button briefly confirms it was sent. If a banner does not appear, check Notification Center, Focus or Do Not Disturb and the system settings for MeterLuma.
+
+## What triggers automatic notifications
 
 | Choice | Trigger | Deduplication |
 | --- | --- | --- |
@@ -22,7 +28,7 @@ Evaluation runs after quota changes and on a lightweight 30-second timer while M
 
 At most three distinct connection/quota readings share one native notification request per minute. Higher-risk current events take precedence for the same quota; the grouped request covers its other current triggers too. Identical text from multiple accounts is shown only once, without exposing account labels. Remaining quotas can be considered at a later timer check.
 
-Before dispatch, the app records hashed event identifiers and expiry times under `meterluma.notification-history.v1`, capped at 1,000 entries. Expired records are pruned; known-window expiry follows the returned reset plus one minute, bounded to 366 days. `meterluma.notification-pace.v1` holds at most 512 hashed metric identifiers, coarse pace levels, episode/pending-level state and expiry times. Raw account labels, profile paths, quota values, token totals, spending and credentials are absent from both stores and from notification text. These local stores are excluded from preference/usage exports and diagnostics.
+Before dispatch, the app records hashed event identifiers and expiry times under `meterluma.notification-history.v1`, capped at 1,000 entries. Expired records are pruned; known-window expiry follows the returned reset plus one minute, bounded to 366 days. `meterluma.notification-pace.v1` holds at most 512 hashed metric identifiers, coarse pace levels, episode/pending-level state and expiry times. Neither store contains raw account labels, profile paths, quota values, token totals, spending or credentials. A remaining-allowance alert shows the current percentage and, when available, time until reset. These local stores are excluded from preference/usage exports and diagnostics.
 
 Failed or uncertain native requests remain recorded as attempts and pause further dispatch; they are not described as delivered and are not replayed automatically after restart. **Clear notification history** removes both stores, allowing current low-allowance, threshold and reset events to be attempted again; pace starts with a new baseline. A storage failure stops dispatch before an unrecorded attempt can reach the operating system.
 

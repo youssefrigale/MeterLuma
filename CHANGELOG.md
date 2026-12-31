@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.9 (2026-12-31)
+
+- Open **Settings → Tools → Desktop notifications** and choose **Send test notification** to preview a Codex weekly alert on macOS or Windows.
+- The test uses a sample of 20% left and an example reset time. It works with automatic alerts off and leaves your alert rules and history unchanged.
+- The button and test notification follow your chosen language in all seven supported languages.
+
 ## 0.1.8 (2026-12-31)
 
 - Fixed the uneven background behind notification settings in dark mode on macOS and Windows.
