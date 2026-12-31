@@ -8,6 +8,29 @@ const now = new Date('2026-10-27T10:00:00Z');
 const preferences: import('../src/notificationPreferences').NotificationPreferences = { enabled: true, low: true, thresholds: true, pace: false, resetMinutes: 0 };
 const settings = { legalVersion: LEGAL, enabled: ['codex'], liveProviders: ['codex'] };
 
+test('notification actions align with the settings labels and expand by keyboard', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 660 });
+  await nativeBridge(page, { settings: { ...settings, notifications: preferences }, notificationPermission: 'authorized' });
+  await page.goto('/'); await navigate(page, 'Settings');
+  const section = page.getByRole('region', { name: 'Desktop notifications' });
+  for (const theme of ['dark', 'light']) {
+    await page.getByRole('button', { name: `${theme} theme`, exact: true }).click();
+    const check = section.getByRole('button', { name: 'Check notification settings again' });
+    const history = section.locator('summary');
+    await expect(page.locator('.dial-view')).toHaveCSS('background-image', 'none');
+    for (const row of [check, history]) {
+      await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+      await expect(row).toHaveCSS('padding-inline-start', '0px');
+      expect((await row.boundingBox())!.x).toBeCloseTo((await section.locator('.quick-check').first().boundingBox())!.x, 0);
+    }
+    await expect(history.locator('svg')).toBeVisible();
+    await history.press('Enter');
+    await expect(section.getByRole('button', { name: 'Clear notification history' })).toBeVisible();
+    await history.press('Enter');
+    await expect(section.getByRole('button', { name: 'Clear notification history' })).toBeHidden();
+  }
+});
+
 test('notifications require a separate opt-in, exclude account labels, group thresholds and survive reload without replay', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 360, height: 660 });
   await page.clock.setFixedTime(now);

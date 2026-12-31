@@ -1,3 +1,4 @@
+import { Icon } from './icons';
 import { AppSelect } from './AppSelect';
 import { isTauri } from '@tauri-apps/api/core';
 import type { useUsageNotifications } from './useUsageNotifications';
@@ -19,7 +20,13 @@ export function NotificationSettings({ notifications }: { notifications: ReturnT
     </>}
     {error && <p role="status">{error}</p>}
     {permission === 'denied' && <><p>{text.deniedHelp}</p><button className="quick-text-button" disabled={busy} onClick={() => void notifications.openSettings()}>{text.openSettings}</button></>}
-    {isTauri() && <button className="quick-text-button" disabled={busy} onClick={() => void notifications.readPermission()}>{text.checkAgain}</button>}
-    {isTauri() && <details><summary>{text.history}</summary><p>{text.historyDescription}</p><button className="quick-text-button" disabled={busy} onClick={notifications.clearHistory}>{text.clearHistory}</button></details>}
+    {isTauri() && <div className="notification-actions">
+      <button className="quick-text-button" disabled={busy} onClick={() => void notifications.readPermission()}>{text.checkAgain}</button>
+      <details>
+        <summary>{text.history}<Icon name="chevron" size={16}/></summary>
+        <p>{text.historyDescription}</p>
+        <button className="quick-text-button" disabled={busy} onClick={notifications.clearHistory}>{text.clearHistory}</button>
+      </details>
+    </div>}
   </section>;
 }

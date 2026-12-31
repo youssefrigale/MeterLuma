@@ -46,6 +46,19 @@
   .settings-group .quick-provider-settings button { border-radius: 6px; }
   .settings-group summary { cursor: pointer; color: var(--panel-text); }
   .settings-group summary::-webkit-details-marker { display: inline; }
+  [data-theme='dark'] .dial-view:has(.settings-top) { background: var(--panel-bg); }
+  .notification-actions { margin-block-start: 12px; padding-block-start: 6px; border-top: 1px solid var(--panel-line); }
+  .notification-actions :is(.quick-text-button, summary) {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    width: 100%; min-height: 30px; margin: 0; padding: 5px 0; text-align: start;
+    font-size: 12px; line-height: 1.45; color: var(--panel-text); background: transparent;
+  }
+  .notification-actions summary { list-style: none; }
+  .settings-group .notification-actions summary::-webkit-details-marker { display: none; }
+  .notification-actions summary svg { flex: none; color: var(--panel-muted); }
+  .notification-actions summary:dir(rtl) svg { transform: scaleX(-1); }
+  .notification-actions details[open] summary svg { transform: rotate(90deg); }
+  .settings-group .notification-actions :is(.quick-text-button, summary):is(:hover, :focus-visible) { background: transparent; color: var(--brand-text); }
   @media (forced-colors: active) {
     .settings-group .quick-check input { appearance: auto; }
     .settings-group .quick-check input::before { display: none; }
