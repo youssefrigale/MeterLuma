@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#availability"><strong>Download</strong></a> &nbsp;·&nbsp;
   <a href="https://meterluma.com/">Try the interactive preview</a> &nbsp;·&nbsp;
-  <a href="https://www.youtube.com/shorts/fq5unMJ4Ddw">Watch the demo</a> &nbsp;·&nbsp;
+  <a href="https://www.youtube.com/shorts/dbR1vxnZIbI">Watch the demo</a> &nbsp;·&nbsp;
   <a href="#supported-providers">Providers</a> &nbsp;·&nbsp;
   <a href="#privacy">Privacy</a>
 </p>
