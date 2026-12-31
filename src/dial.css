@@ -29,7 +29,8 @@
   .dial-navigation .quick-rail-providers { overflow-y: auto; max-height: clamp(90px, 100dvh - 320px, 380px); }
   .dial-navigation button { display: grid; grid-template-columns: 26px 1fr; text-align: start; align-items: center; justify-items: center; gap: 10px; min-height: 38px; border-radius: 8px; }
   .dial-navigation button::after { content: attr(title); justify-self: start; overflow-wrap: anywhere; }
-  .dial-navigation .active, .dial-view button:is(:hover, :focus-visible), .dial-view summary:is(:hover, :focus-visible) { background-color: var(--panel-accent-bg); color: var(--panel-text); }
+  .dial-navigation .active, .dial-view button:where(:not(.dial-toggle)):is(:hover, :focus-visible), .dial-view summary:is(:hover, :focus-visible) { background-color: var(--panel-accent-bg); color: var(--panel-text); }
+  .quota-dial:has(.dial-toggle:is(:hover, :focus-visible)) .dial-number span { color: var(--brand-text); }
   .quota-dial { position: relative; text-align: center; }
   .dial-gauge { width: 184px; margin: 0 auto; position: relative; color: var(--panel-muted); }
   .dial-gauge svg { width: 100%; display: block; }

@@ -155,7 +155,7 @@ test('saved Claude alert rules from earlier versions are dropped safely', async 
   const alerts = page.locator('.feature-panel').filter({ hasText: 'Custom usage alerts' });
   await expect(alerts.getByRole('checkbox', { name: 'Codex · 90% used' })).toBeChecked();
   await expect(alerts.getByRole('checkbox', { name: /Claude/ })).toHaveCount(0);
-  await alerts.getByRole('combobox').click();
+  await alerts.getByRole('combobox', { name: 'Provider', exact: true }).click();
   await expect(page.getByRole('option')).toHaveText(['Codex', 'Cursor']);
   expect((await saved(page)).alerts.map((rule: { key: string }) => rule.key)).toEqual(['codex-rule']);
 });

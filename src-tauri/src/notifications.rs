@@ -6,7 +6,7 @@ pub enum Permission { #[cfg(target_os = "macos")] NotDetermined, Denied, Authori
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum NoticeKind { Low, Threshold, PaceClose, PaceRisk, Reset }
+pub enum NoticeKind { Low, Remaining, Threshold, PaceClose, PaceRisk, Reset }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -15,6 +15,8 @@ pub struct UsageNotice {
     provider_id: String,
     metric_label: String,
     kind: NoticeKind,
+    remaining: Option<u8>,
+    reset_minutes: Option<u32>,
 }
 
 fn notice_text(notice: &UsageNotice) -> Result<String, String> {
@@ -27,7 +29,25 @@ fn notice_text(notice: &UsageNotice) -> Result<String, String> {
     };
     // The panel sends the usage-window label already translated.
     let text = crate::i18n::text();
+    let details;
     let message = match notice.kind {
+        NoticeKind::Remaining => {
+            let percent = notice.remaining.filter(|v| *v <= 100).ok_or("Invalid usage notification.")?;
+            let mut value = crate::i18n::fill(text.notice_remaining, &[("percent", &percent.to_string())]);
+            if let Some(minutes) = notice.reset_minutes {
+                if !(1..=527_040).contains(&minutes) { return Err("Invalid usage notification.".into()); }
+                let [d, h, m] = text.time_units;
+                let time = match minutes {
+                    1..=59 => format!("{minutes}{m}"),
+                    60..=1439 => format!("{}{h} {}{m}", minutes / 60, minutes % 60),
+                    _ => format!("{}{d} {}{h}", minutes / 1440, minutes % 1440 / 60),
+                };
+                value.push_str(" · ");
+                value.push_str(&crate::i18n::fill(text.reset_in, &[("time", &time)]));
+            }
+            details = value;
+            &details
+        }
         NoticeKind::Low => text.notice_low,
         NoticeKind::Threshold => text.notice_threshold,
         NoticeKind::PaceClose => text.notice_pace_close,
@@ -245,12 +265,25 @@ mod tests {
     use super::*;
     #[test]
     fn native_notices_accept_catalog_providers_and_reject_injected_labels_ids_and_unknown_providers() {
-        let mut notice = UsageNotice { id: "a".repeat(64), provider_id: "zed".into(), metric_label: "Edit predictions".into(), kind: NoticeKind::Low };
+        let mut notice = UsageNotice { id: "a".repeat(64), provider_id: "zed".into(), metric_label: "Edit predictions".into(), kind: NoticeKind::Low, remaining: None, reset_minutes: None };
         assert_eq!(notice_text(&notice).unwrap(), "Zed · Edit predictions: under 10% allowance left.");
         for label in ["".into(), "\nspoofed".into(), "x".repeat(65)] { notice.metric_label = label; assert!(notice_text(&notice).is_err()); }
         notice.metric_label = "Weekly".into(); notice.provider_id = "unknown".into(); assert!(notice_text(&notice).is_err());
         notice.provider_id = "codex".into(); notice.id = "z".repeat(64); assert!(notice_text(&notice).is_err());
         notice.id = "a".repeat(63); assert!(notice_text(&notice).is_err());
+    }
+
+    #[test]
+    fn remaining_alert_uses_the_actual_reading_and_only_known_reset_times() {
+        let mut notice = UsageNotice { id: "a".repeat(64), provider_id: "codex".into(), metric_label: "Weekly".into(),
+            kind: NoticeKind::Remaining, remaining: Some(17), reset_minutes: Some(3060) };
+        assert_eq!(notice_text(&notice).unwrap(), "Codex · Weekly: 17% left · resets in 2d 3h.");
+        notice.reset_minutes = None;
+        assert_eq!(notice_text(&notice).unwrap(), "Codex · Weekly: 17% left.");
+        notice.remaining = Some(101);
+        assert!(notice_text(&notice).is_err());
+        notice.remaining = None;
+        assert!(notice_text(&notice).is_err());
     }
 
     #[test]
@@ -262,7 +295,7 @@ mod tests {
     #[test]
     fn empty_and_oversized_notification_batches_never_reach_the_os() {
         for length in [0, 4] {
-            let notices = (0..length).map(|_| UsageNotice { id: "a".repeat(64), provider_id: "codex".into(), metric_label: "Weekly".into(), kind: NoticeKind::Low }).collect();
+            let notices = (0..length).map(|_| UsageNotice { id: "a".repeat(64), provider_id: "codex".into(), metric_label: "Weekly".into(), kind: NoticeKind::Low, remaining: None, reset_minutes: None }).collect();
             assert_eq!(tauri::async_runtime::block_on(queue_usage_notification(notices)).unwrap_err(), "Choose one to three usage notifications.");
         }
     }

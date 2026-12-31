@@ -98,6 +98,9 @@ test('custom alert settings persist and warn on fresh quotas', async ({ page }) 
   await bridge(page);
   await page.goto('/');
   await navigate(page, 'Settings');
+  await page.getByRole('combobox', { name: 'Quota window' }).click();
+  await page.getByRole('option', { name: 'Any window' }).click();
+  await page.getByRole('button', { name: 'Used · Custom usage alerts' }).click();
   await page.getByLabel('Alert at % used').fill('20');
   await page.getByRole('button', { name: 'Add alert', exact: true }).click();
   await page.reload();

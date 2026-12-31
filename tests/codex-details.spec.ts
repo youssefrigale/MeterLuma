@@ -11,6 +11,11 @@ for (const theme of ['light', 'dark']) test(`Codex ${theme} shows plan, credits 
   await navigate(page, 'Codex details');
   await expect(page.locator('.quick-plan')).toHaveText('Pro 5x');
   await expect(page.getByRole('progressbar', { name: 'Codex Weekly remaining' })).toHaveAttribute('aria-valuenow', '69');
+  // The circular click target extends behind the weekly limit heading.
+  const toggle = page.getByRole('button', { name: 'Switch between used and remaining' });
+  await toggle.hover();
+  await toggle.evaluate(el => Promise.all(el.getAnimations().map(animation => animation.finished)));
+  await expect(toggle).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(page.locator('.usage-history')).toBeVisible();
   await page.getByRole('tab', { name: 'Plan' }).click();
   const section = page.getByRole('region', { name: 'Codex subscription details', exact: true });
@@ -84,6 +89,7 @@ test('low weekly allowance stays visible in either dial mode and navigation work
   const warning = page.getByRole('img', { name: 'Very little allowance left' });
   await expect(warning).toBeVisible();
   await page.locator('.dial-toggle').press('Space');
+  await expect(page.locator('.dial-toggle')).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   await expect(warning).toBeVisible();
   const navigation = page.getByRole('button', { name: 'Panel navigation' });
   await navigation.press('Enter');

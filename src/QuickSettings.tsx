@@ -94,7 +94,7 @@ export function QuickSettings({ additional, connectedAdditional, settings, updat
     </div>
     <div className="settings-group" id="settings-tools" tabIndex={-1} role="group" aria-label={m.settings.groups.tools}>
       <ActivityTools settings={settings} providers={providers} update={update}/>
-      <AlertSettings settings={settings} update={update}/>
+      <AlertSettings settings={settings} update={update} providers={providers} additional={additional}/>
       <NotificationSettings notifications={notifications}/>
       <PreferenceTransfer settings={settings} update={update}/>
       {DEMO_AVAILABLE && <section><h2>{m.settings.demo.heading}</h2><label className="quick-check"><input type="checkbox" checked={settings.demo} onChange={() => update({ demo: !settings.demo })}/>{m.settings.demo.toggle}</label><p>{m.settings.demo.description}</p></section>}

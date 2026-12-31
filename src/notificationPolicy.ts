@@ -2,15 +2,16 @@ import type { Metric, Provider, Settings } from './model';
 import type { AdditionalResult } from './additional/model';
 import { additionalConnections, supportsLiveAdditionalQuota } from './additional/model';
 import { providerConnections } from './providerConnections';
-import { alertFreshness } from './Alerts';
+import { wholeRemainingPercent } from './format';
+import { alertFreshness, matchesAlert } from './Alerts';
 import { hasClaudeUsageConsent } from './legal';
 import { notificationPreferences } from './notificationPreferences';
 import { usageProjection } from './pacing';
 
 export interface NotificationReading extends Metric { providerId: string; connection: string; fetchedAt: number }
-export type NoticeKind = 'low' | 'threshold' | 'pace_close' | 'pace_risk' | 'reset';
+export type NoticeKind = 'remaining' | 'low' | 'threshold' | 'pace_close' | 'pace_risk' | 'reset';
 export interface NoticeCandidate {
-  key: string; meter: string; providerId: string; metricLabel: string; kind: NoticeKind; until: number;
+  key: string; meter: string; providerId: string; metricLabel: string; kind: NoticeKind; until: number; remaining?: number; resetMinutes?: number;
 }
 export interface PaceEpisode { level: number; episode: number; pending: number[] }
 
@@ -61,7 +62,17 @@ export function notificationCandidates(settings: Settings, readings: Notificatio
   return readings.flatMap(reading => {
     const notices: NoticeCandidate[] = [];
     if (preferences.low && reading.usedPercent > 90 && reading.usedPercent < 100) notices.push(candidate(reading, 'low', '', now));
-    if (preferences.thresholds) for (const rule of settings.alerts.filter(rule => rule.enabled && rule.providerId === reading.providerId && (!rule.connection || rule.connection === reading.connection) && reading.usedPercent >= rule.threshold)) notices.push(candidate(reading, 'threshold', `${rule.key}:${rule.threshold}`, now));
+    if (preferences.thresholds) for (const rule of settings.alerts) {
+      if (!rule.enabled || rule.providerId !== reading.providerId || (rule.connection && rule.connection !== reading.connection) || !matchesAlert(rule, reading)) continue;
+      const notice = candidate(reading, rule.remaining ? 'remaining' : 'threshold', `${rule.key}:${rule.threshold}`, now);
+      if (rule.remaining) {
+        notice.remaining = wholeRemainingPercent(reading.usedPercent);
+        if (reading.resetAt !== null && reading.resetAt > now && reading.resetAt - now <= 366 * 86_400_000) {
+          notice.resetMinutes = Math.ceil((reading.resetAt - now) / 60_000);
+        }
+      }
+      notices.push(notice);
+    }
     if (preferences.pace) notices.push(...paceCandidates(reading, now, episodes));
     if (preferences.resetMinutes && reading.resetAt !== null && reading.usedPercent < 100 && reading.resetAt - now <= preferences.resetMinutes * 60_000) notices.push(candidate(reading, 'reset', String(preferences.resetMinutes), now));
     return notices;

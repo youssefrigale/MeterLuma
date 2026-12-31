@@ -33,7 +33,7 @@ test('custom additional quota rule reaches the panel and desktop across reload w
     additional: { opencode: { name: 'OpenCode', metrics: [{ label: 'Weekly', usedPercent: 83, resetAt: null }] }, deepseek: { name: 'DeepSeek', amounts: [{ label: 'Balance', value: 1, unit: 'USD', currency: 'USD' }] } } });
   await page.goto('/'); await settingsPage(page);
   const section = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Custom usage alerts', exact: true }) });
-  await section.getByRole('combobox').click();
+  await section.getByRole('combobox', { name: 'Provider', exact: true }).click();
   await expect(page.getByRole('option', { name: 'Balance only' })).toHaveCount(0);
   await expect(page.getByRole('option', { name: 'Cached IDE' })).toHaveCount(0);
   await page.getByRole('option', { name: 'Work quota' }).click();

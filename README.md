@@ -14,12 +14,12 @@
 
 ## Availability
 
-**MeterLuma 0.1.6** is free for personal use. Both installers are **unsigned**. [Verify your download](https://meterluma.com/setup/) with the [published checksums](https://downloads.meterluma.com/0.1.6/SHA256SUMS.txt) before opening it.
+**MeterLuma 0.1.7** is free for personal use. Both installers are **unsigned**. [Verify your download](https://meterluma.com/setup/) with the [published checksums](https://downloads.meterluma.com/0.1.7/SHA256SUMS.txt) before opening it.
 
 | Platform | Download | First launch |
 | --- | --- | --- |
-| macOS 13+ · Apple silicon and Intel | [Universal DMG](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_universal.dmg) | Drag MeterLuma into Applications and open it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**. |
-| Windows 10 and 11 · x64 | [Windows installer](https://downloads.meterluma.com/0.1.6/MeterLuma_0.1.6_x64-setup.exe) | If SmartScreen appears, choose **More info → Run anyway**. The installer adds WebView2 if needed. |
+| macOS 13+ · Apple silicon and Intel | [Universal DMG](https://downloads.meterluma.com/0.1.7/MeterLuma_0.1.7_universal.dmg) | Drag MeterLuma into Applications and open it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**. |
+| Windows 10 and 11 · x64 | [Windows installer](https://downloads.meterluma.com/0.1.7/MeterLuma_0.1.7_x64-setup.exe) | If SmartScreen appears, choose **More info → Run anyway**. The installer adds WebView2 if needed. |
 
 Prefer [Homebrew](https://github.com/MeterLuma/homebrew-tap) on Mac? The same unsigned build and first-launch steps apply.
 
@@ -42,7 +42,7 @@ You can also find the installers on [GitHub Releases](https://github.com/youssef
   <br><sub>Three accounts in Overview, shown with sample data.</sub>
 </p>
 
-- **Plan around resets.** Overview highlights accounts with 25% or less remaining. Choose a threshold for each account and enable desktop alerts for live quotas.
+- **Plan around resets.** Overview highlights accounts with 25% or less remaining. In **Settings → Tools → Custom usage alerts**, choose a provider, a quota window and a threshold. For example, set **Codex · Weekly · 20% left** and select **Add alert**. Enable desktop notifications and custom thresholds to see the latest percentage and time until reset while you work.
 - **Compare models.** Review 30, 90 or 365 days of recorded Claude Code and Codex activity. Export usage as CSV or JSON.
 - **Keep profiles separate.** Name each profile and select its logo in Overview to open that account.
 - **Customize the panel.** Choose a light or dark theme, reset-time format and refresh interval. The interface supports English, French, Arabic, Spanish, Japanese, Brazilian Portuguese and German. Dates and currency follow your language and region.

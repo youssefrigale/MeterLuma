@@ -247,3 +247,50 @@ test('an unsuccessful notification toggle stays checked and its recovery message
   await page.getByRole('checkbox', { name: fr.settings.notifications.toggle }).click();
   await expect(page.getByRole('checkbox', { name: fr.settings.notifications.toggle })).not.toBeChecked();
 });
+
+test('weekly remaining rule uses the actual allowance, persists, and stays quiet on a low session', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 360, height: 660 });
+  await page.clock.setFixedTime(now);
+  await nativeBridge(page, { settings: { ...settings, theme: 'dark', notifications: { ...preferences, low: false } }, notificationPermission: 'authorized',
+    quotas: { codex: { metrics: [{ label: 'Session', usedPercent: 95, resetIn: 3600000 }, { label: 'Weekly', usedPercent: 83, resetIn: 183600000 }] } } });
+  await page.goto('/'); await navigate(page, 'Settings');
+  const form = page.locator('.alert-settings');
+  await expect(form.getByRole('combobox', { name: 'Quota window' })).toHaveText('Weekly');
+  await expect(form.getByLabel('Alert at % left')).toHaveValue('20');
+  await form.getByRole('button', { name: 'Add alert' }).click();
+  await expect(form.getByRole('button', { name: 'Alert saved' })).toBeDisabled();
+  await expect(form.getByRole('checkbox', { name: 'Codex · Weekly · 20% left' })).toBeChecked();
+  await expect.poll(() => countCalls(page, 'queue_usage_notification')).toBe(1);
+  const batch = (await nativeCalls(page)).find(call => call.command === 'queue_usage_notification')!.args;
+  expect(batch.notices).toEqual([expect.objectContaining({ kind: 'remaining', providerId: 'codex', metricLabel: 'Weekly', remaining: 17, resetMinutes: 3060 })]);
+  await form.screenshot({ path: testInfo.outputPath('weekly.png') });
+  expect(await form.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await page.reload();
+  const alerts = page.getByRole('region', { name: 'Usage alerts' });
+  await expect(alerts).toContainText('Codex · Weekly · 17% left · Resets in 2d 3h');
+  await expect(alerts).not.toContainText('Session');
+  expect(await countCalls(page, 'queue_usage_notification')).toBe(0);
+  await navigate(page, 'Settings');
+  await form.getByRole('checkbox', { name: 'Codex · Weekly · 20% left' }).uncheck();
+  await expect(alerts).toBeHidden();
+});
+
+test('remaining rules include equality, skip higher allowances and rearm after a reset', async ({ page }) => {
+  await page.goto('/');
+  const result = await page.evaluate(async () => {
+    const modulePath = '/src/notificationPolicy.ts';
+    const { notificationCandidates } = await import(modulePath) as typeof import('../src/notificationPolicy');
+    const modelPath = '/src/model.ts';
+    const { settingsFromValue } = await import(modelPath) as typeof import('../src/model');
+    const rule = { key: 'weekly', providerId: 'codex', metric: 'Weekly', threshold: 80, remaining: true, enabled: true };
+    const config = settingsFromValue({ alerts: [rule, { ...rule, key: 'invalid', metric: 0 }], notifications: { enabled: true, low: false } });
+    const baseline = { providerId: 'codex', connection: 'codex', label: 'Weekly', usedPercent: 80, resetAt: Date.now() + 3600000, fetchedAt: Date.now() };
+    return [baseline, { ...baseline, usedPercent: 79.99 }, { ...baseline, label: 'Session' }, { ...baseline, resetAt: baseline.resetAt + 604800000 }, { ...baseline, resetAt: null, usedPercent: 100 }].map(reading =>
+      notificationCandidates(config, [reading], Date.now(), new Map()));
+  });
+  expect(result.map(row => row.length)).toEqual([1, 0, 0, 1, 1]);
+  expect(result[0][0].remaining).toBe(20);
+  expect(result[0][0].key).not.toEqual(result[3][0].key);
+  expect(result[4][0].remaining).toBe(0);
+  expect(result[4][0].resetMinutes).toBeUndefined();
+});

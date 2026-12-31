@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 (2026-12-31)
+
+- Set an alert for a specific quota window, such as Codex Weekly. Choose how much you want left or how much you have used. Existing alerts keep their settings.
+- See your remaining percentage and time until reset, when available, in the app and in optional desktop notifications. Alerts use fresh readings and skip cached and demo data.
+- The weekly limit label stays clear when you hover over the dial or use the keyboard.
+
 ## 0.1.6 (2026-12-30)
 
 - Switch between providers, Overview, Costs, Connections, Help and Settings from the top-left menu. Select a logo on Overview to open that account.

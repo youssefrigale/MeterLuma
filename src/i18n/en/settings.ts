@@ -110,7 +110,10 @@ export const settings = {
     // message is the alert text above.
     dismissLabel: (message: string) => `Dismiss ${message}`,
     heading: 'Custom usage alerts',
-    description: 'In-app alerts from fresh connected quotas while MeterLuma is running. Claude requires live usage access. Cached, expired, local-history and demo values do not trigger alerts.',
+    anyWindow: "Any window",
+    leftThreshold: "Alert at % left",
+    saved: "Alert saved",
+    description: "Choose a live quota and a percentage. To see the amount left and reset time on your desktop, enable notifications and custom thresholds below.",
     provider: 'Provider',
     threshold: 'Alert at % used',
     add: 'Add alert',

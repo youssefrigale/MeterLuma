@@ -12,7 +12,8 @@ export const DEMO_AVAILABLE = import.meta.env.DEV;
 export type Theme = 'dark' | 'light' | 'system';
 export type HistoryDays = 30 | 90 | 365;
 export interface AccountProfile { key: string; providerId: ProviderId; label: string; directory: string; paused?: boolean }
-export interface AlertRule { key: string; providerId: string; connection?: string; threshold: number; enabled: boolean }
+// Always store the used threshold so existing rules retain their original meaning.
+export interface AlertRule { key: string; providerId: string; connection?: string; metric?: string; remaining?: true; threshold: number; enabled: boolean }
 export interface Settings {
   theme: Theme;
   demo: boolean;
@@ -85,13 +86,15 @@ function alertRules(raw: unknown, claudeLive: boolean): AlertRule[] {
   const rules: AlertRule[] = [];
   for (const entry of raw) {
     if (!entry || typeof entry !== 'object') continue;
-    const { key, providerId, connection, threshold, enabled } = entry;
+    const { key, providerId, connection, metric, remaining, threshold, enabled } = entry;
     if (typeof key !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(key) || rules.some(rule => rule.key === key)) continue;
     if (typeof providerId !== 'string' || !(providerIds.includes(providerId as ProviderId) || supportsLiveAdditionalQuota(providerId))) continue;
     if (providerId === 'claude' && !claudeLive) continue;
     if (connection !== undefined && (typeof connection !== 'string' || !/^[a-zA-Z0-9_:-]{1,100}$/.test(connection))) continue;
     if (typeof enabled !== 'boolean' || !Number.isFinite(threshold) || threshold < 1 || threshold > 100) continue;
-    rules.push({ key, providerId, ...(connection ? { connection } : {}), threshold, enabled });
+    if (metric !== undefined && (typeof metric !== 'string' || !metric.trim() || metric.length > 64 || /[\u0000-\u001f\u007f]/.test(metric))) continue;
+    if (remaining !== undefined && remaining !== true) continue;
+    rules.push({ key, providerId, ...(connection ? { connection } : {}), ...(metric ? { metric } : {}), ...(remaining ? { remaining: true } : {}), threshold, enabled });
     if (rules.length === 12) break;
   }
   return rules;

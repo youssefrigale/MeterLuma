@@ -6,7 +6,7 @@ import { notificationIdentity } from './notificationIdentity';
 export const NOTIFICATION_HISTORY = 'meterluma.notification-history.v1';
 interface Receipt { id: string; until: number }
 export interface NotificationHistory { receipts: Receipt[]; lastQueued: number }
-const priority: Record<NoticeKind, number> = { low: 5, pace_risk: 4, threshold: 3, reset: 2, pace_close: 1 };
+const priority: Record<NoticeKind, number> = { remaining: 6, low: 5, pace_risk: 4, threshold: 3, reset: 2, pace_close: 1 };
 
 export function notificationHistory(now: number): NotificationHistory {
   const raw = localStorage.getItem(NOTIFICATION_HISTORY);
@@ -39,6 +39,6 @@ export async function deliverUsageNotices(candidates: NoticeCandidate[], permitt
   history.receipts = [...history.receipts, ...pending.filter(notice => meters.has(notice.meter)).map(notice => ({ id: notice.id, until: notice.until }))].slice(-1000);
   history.lastQueued = now;
   localStorage.setItem(NOTIFICATION_HISTORY, JSON.stringify(history));
-  await invoke('queue_usage_notification', { notices: grouped.map(notice => ({ id: notice.id, providerId: notice.providerId, metricLabel: nativeText(notice.metricLabel), kind: notice.kind })) });
+  await invoke('queue_usage_notification', { notices: grouped.map(notice => ({ id: notice.id, providerId: notice.providerId, metricLabel: nativeText(notice.metricLabel), kind: notice.kind, remaining: notice.remaining, resetMinutes: notice.resetMinutes })) });
   return true;
 }
