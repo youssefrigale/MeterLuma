@@ -16,6 +16,13 @@ export function useUsageNotifications(options: { readings: NotificationReading[]
   const [permission, setPermission] = useState<NotificationPermission>();
   const [busy, setBusy] = useState(false);
   const [sending, setSending] = useState(false);
+  // A preview failure must never pause the automatic delivery effect.
+  const [testState, setTestState] = useState<'idle' | 'sending' | 'sent' | 'failed'>('idle');
+  useEffect(() => {
+    if (testState !== 'sent') return;
+    const timer = window.setTimeout(() => setTestState('idle'), 4000);
+    return () => window.clearTimeout(timer);
+  }, [testState]);
   type Issue = 'notSaved' | 'readFailed' | 'notAllowed' | 'requestFailed' | 'storageFailed' | 'clearFailed' | 'openFailed' | { reason: string };
   const [issue, setIssue] = useState<Issue>();
   const error = typeof issue === 'string' ? m.settings.notifications[issue] : issue ? m.settings.notifications.paused(nativeText(issue.reason)) : '';
@@ -30,7 +37,27 @@ export function useUsageNotifications(options: { readings: NotificationReading[]
   function remember(preferences: NotificationPreferences) {
     if (!latest.current.remember(preferences)) setIssue('notSaved');
   }
+  async function sendTest() {
+    if (!isTauri() || busy || sending || testState === 'sending' || testState === 'sent') return;
+    if (!allowed(permission) && permission !== 'not_determined') return;
+    setTestState('sending');
+    try {
+      if (permission === 'not_determined') {
+        const actual = await invoke<NotificationPermission>('request_notification_permission');
+        setPermission(actual);
+        if (!allowed(actual)) { setTestState('idle'); return; }
+      }
+      await invoke('send_test_notification');
+      setTestState('sent');
+    } catch {
+      // Permission may have changed outside the app since Settings opened.
+      try { setPermission(await invoke<NotificationPermission>('notification_permission')); }
+      catch { setPermission('unavailable'); }
+      setTestState('failed');
+    }
+  }
   async function readPermission() {
+    if (testState === 'failed') setTestState('idle');
     setBusy(true); setIssue(undefined);
     try { setPermission(await invoke<NotificationPermission>('notification_permission')); }
     catch { setPermission('unavailable'); setIssue('readFailed'); }
@@ -95,5 +122,5 @@ export function useUsageNotifications(options: { readings: NotificationReading[]
     try { await invoke('open_notification_settings'); }
     catch { setIssue('openFailed'); }
   }
-  return { preferences, permission, nextReminderAt, recheck: () => dispatchLatest.current?.(), busy: busy || sending, error, toggle, readPermission, clearHistory, openSettings, change: (update: Partial<NotificationPreferences>) => remember({ ...notificationPreferences(latest.current.settings.notifications), ...update }) };
+  return { preferences, permission, nextReminderAt, recheck: () => dispatchLatest.current?.(), busy: busy || sending || testState === 'sending', testState, sendTest, error, toggle, readPermission, clearHistory, openSettings, change: (update: Partial<NotificationPreferences>) => remember({ ...notificationPreferences(latest.current.settings.notifications), ...update }) };
 }

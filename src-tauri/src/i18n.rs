@@ -43,6 +43,8 @@ pub struct Text {
     pub import_preferences: &'static str,
     pub preferences_filter: &'static str,
     pub notification_title: &'static str,
+    pub test_notification_title: &'static str,
+    pub weekly: &'static str,
     /// A usage notification: {name} is a provider, {label} a usage window such as "Weekly", {message} one of the notices below.
     pub notice: &'static str,
     pub notice_low: &'static str,
@@ -88,6 +90,7 @@ const EN: Text = Text {
     import_preferences: "Import MeterLuma preferences",
     preferences_filter: "Preferences JSON",
     notification_title: "MeterLuma usage",
+    test_notification_title: "MeterLuma usage (test)", weekly: "Weekly",
     notice: "{name} · {label}: {message}.",
     notice_low: "under 10% allowance left",
     notice_remaining: "{percent}% left", reset_in: "resets in {time}", time_units: ["d", "h", "m"],
@@ -119,6 +122,7 @@ const FR: Text = Text {
     import_preferences: "Importer des préférences MeterLuma",
     preferences_filter: "Préférences JSON",
     notification_title: "Utilisation de MeterLuma",
+    test_notification_title: "Utilisation de MeterLuma (test)", weekly: "Hebdomadaire",
     notice: "{name} · {label} : {message}.",
     notice_low: "moins de 10 % du quota restant",
     notice_remaining: "{percent} % restants", reset_in: "réinitialisation dans {time}", time_units: ["j", "h", "min"],
@@ -150,6 +154,7 @@ const AR: Text = Text {
     import_preferences: "استيراد تفضيلات MeterLuma",
     preferences_filter: "تفضيلات JSON",
     notification_title: "استخدام MeterLuma",
+    test_notification_title: "استخدام MeterLuma (اختبار)", weekly: "أسبوعي",
     notice: "{name} · {label}: {message}.",
     notice_low: "تبقّى أقل من 10% من الحصة",
     notice_remaining: "المتبقي {percent}٪", reset_in: "تتجدد الحصة بعد {time}", time_units: ["ي", "س", "د"],
@@ -181,6 +186,7 @@ const ES: Text = Text {
     import_preferences: "Importar preferencias de MeterLuma",
     preferences_filter: "Preferencias JSON",
     notification_title: "Uso de MeterLuma",
+    test_notification_title: "Uso de MeterLuma (prueba)", weekly: "Semanal",
     notice: "{name} · {label}: {message}.",
     notice_low: "queda menos del 10 % de la cuota",
     notice_remaining: "queda un {percent} %", reset_in: "se restablece en {time}", time_units: ["d", "h", "min"],
@@ -212,6 +218,7 @@ const JA: Text = Text {
     import_preferences: "MeterLuma の設定を読み込む",
     preferences_filter: "設定 JSON",
     notification_title: "MeterLuma 使用状況",
+    test_notification_title: "MeterLuma 使用状況（テスト）", weekly: "週間",
     notice: "{name} · {label}：{message}。",
     notice_low: "利用枠の残りが 10% 未満です",
     notice_remaining: "残り{percent}%", reset_in: "{time}後にリセット", time_units: ["日", "時間", "分"],
@@ -243,6 +250,7 @@ const PT_BR: Text = Text {
     import_preferences: "Importar preferências do MeterLuma",
     preferences_filter: "Preferências JSON",
     notification_title: "Uso do MeterLuma",
+    test_notification_title: "Uso do MeterLuma (teste)", weekly: "Semanal",
     notice: "{name} · {label}: {message}.",
     notice_low: "resta menos de 10% da cota",
     notice_remaining: "{percent}% restantes", reset_in: "reinicia em {time}", time_units: ["d", "h", "min"],
@@ -274,6 +282,7 @@ const DE: Text = Text {
     import_preferences: "MeterLuma-Einstellungen importieren",
     preferences_filter: "Einstellungen (JSON)",
     notification_title: "MeterLuma-Nutzung",
+    test_notification_title: "MeterLuma-Nutzung (Test)", weekly: "Wöchentlich",
     notice: "{name} · {label}: {message}.",
     notice_low: "weniger als 10 % des Kontingents übrig",
     notice_remaining: "{percent} % übrig", reset_in: "Zurücksetzung in {time}", time_units: ["T", "Std.", "Min."],
@@ -295,7 +304,9 @@ mod tests {
             for (template, names) in [(text.update_question, &["{new}", "{current}"][..]), (text.update_failed_body, &["{error}"]), (text.check_failed_body, &["{error}"]), (text.up_to_date_body, &["{version}"]), (text.notice, &["{name}", "{label}", "{message}"])] {
                 for name in names { assert_eq!(template.matches(name).count(), 1, "{template}"); }
             }
-            for label in [text.open, text.quit, text.export_usage, text.import_preferences, text.notification_title] { assert!(label.contains("MeterLuma"), "{label}"); }
+            assert_ne!(text.notification_title, text.test_notification_title);
+            assert!(!text.weekly.is_empty());
+            for label in [text.open, text.quit, text.export_usage, text.import_preferences, text.notification_title, text.test_notification_title] { assert!(label.contains("MeterLuma"), "{label}"); }
         }
     }
 

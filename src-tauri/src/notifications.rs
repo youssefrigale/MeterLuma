@@ -20,6 +20,10 @@ pub struct UsageNotice {
 }
 
 fn notice_text(notice: &UsageNotice) -> Result<String, String> {
+    format_notice(notice, crate::i18n::text())
+}
+
+fn format_notice(notice: &UsageNotice, text: &crate::i18n::Text) -> Result<String, String> {
     if notice.id.len() != 64 || !notice.id.bytes().all(|byte| byte.is_ascii_hexdigit())
         || notice.metric_label.trim().is_empty() || notice.metric_label.chars().count() > 64
         || notice.metric_label.chars().any(char::is_control) { return Err("Invalid usage notification.".into()); }
@@ -28,7 +32,6 @@ fn notice_text(notice: &UsageNotice) -> Result<String, String> {
         id => &super::providers::additional::catalog::ready(id)?.name,
     };
     // The panel sends the usage-window label already translated.
-    let text = crate::i18n::text();
     let details;
     let message = match notice.kind {
         NoticeKind::Remaining => {
@@ -90,7 +93,27 @@ pub async fn queue_usage_notification(notices: Vec<UsageNotice>) -> Result<(), S
     lines.retain(|line| unique.insert(line.clone()));
     let body = lines.join("\n");
     let identifier = notices[0].id.clone();
-    tauri::async_runtime::spawn_blocking(move || platform::queue(&identifier, &body))
+    tauri::async_runtime::spawn_blocking(move || platform::queue(&identifier, crate::i18n::text().notification_title, &body))
+        .await.map_err(|_| "The usage notification could not be queued.".to_string())?
+}
+
+// A manual preview never reads an account or reserves a real alert identifier.
+fn test_notification_body(text: &crate::i18n::Text) -> Result<String, String> {
+    format_notice(&UsageNotice {
+        id: "0".repeat(64),
+        provider_id: "codex".into(),
+        metric_label: text.weekly.into(),
+        kind: NoticeKind::Remaining,
+        remaining: Some(20),
+        reset_minutes: Some(2 * 24 * 60 + 3 * 60),
+    }, text)
+}
+
+#[tauri::command]
+pub async fn send_test_notification() -> Result<(), String> {
+    let text = crate::i18n::text();
+    let body = test_notification_body(text)?;
+    tauri::async_runtime::spawn_blocking(move || platform::queue("meterluma.test", text.test_notification_title, &body))
         .await.map_err(|_| "The usage notification could not be queued.".to_string())?
 }
 
@@ -120,18 +143,18 @@ mod platform {
     pub fn request_permission() -> Result<Permission, String> { permission() }
     pub fn present_while_active() {}
 
-    fn show(body: &str) -> windows::core::Result<()> {
+    fn show(title: &str, body: &str) -> windows::core::Result<()> {
         let document = ToastNotificationManager::GetTemplateContent(ToastTemplateType::ToastText02)?;
         let fields = document.GetElementsByTagName(&HSTRING::from("text"))?;
-        for (index, text) in [crate::i18n::text().notification_title, body].into_iter().enumerate() {
+        for (index, text) in [title, body].into_iter().enumerate() {
             fields.Item(index as u32)?.AppendChild(&document.CreateTextNode(&HSTRING::from(text))?)?;
         }
         notifier()?.Show(&ToastNotification::CreateToastNotification(&document)?)
     }
 
-    pub fn queue(_: &str, body: &str) -> Result<(), String> {
+    pub fn queue(_: &str, title: &str, body: &str) -> Result<(), String> {
         if permission()? != Permission::Authorized { return Err("Notifications are not allowed.".into()); }
-        show(body).map_err(|_| "The usage notification could not be queued.".into())
+        show(title, body).map_err(|_| "The usage notification could not be queued.".into())
     }
 }
 
@@ -140,7 +163,7 @@ mod platform {
     use super::Permission;
     pub fn permission() -> Result<Permission, String> { Ok(Permission::Unsupported) }
     pub fn request_permission() -> Result<Permission, String> { permission() }
-    pub fn queue(_: &str, _: &str) -> Result<(), String> { Err("Desktop notifications require the bundled Mac app in this build.".into()) }
+    pub fn queue(_: &str, _: &str, _: &str) -> Result<(), String> { Err("Desktop notifications require the bundled Mac app in this build.".into()) }
     pub fn present_while_active() {}
 }
 
@@ -226,11 +249,11 @@ mod platform {
         })
     }
 
-    pub fn queue(identifier: &str, body: &str) -> Result<(), String> {
+    pub fn queue(identifier: &str, title: &str, body: &str) -> Result<(), String> {
         if !matches!(permission()?, Permission::Authorized | Permission::Provisional) { return Err("Notifications are not allowed. Check Settings before trying again.".into()); }
         autoreleasepool(|_| {
             let content = UNMutableNotificationContent::new();
-            content.setTitle(&NSString::from_str(crate::i18n::text().notification_title)); content.setBody(&NSString::from_str(body));
+            content.setTitle(&NSString::from_str(title)); content.setBody(&NSString::from_str(body));
             let request = UNNotificationRequest::requestWithIdentifier_content_trigger(&NSString::from_str(identifier), &content, None);
             let (send, receive) = mpsc::channel();
             let callback = RcBlock::new(move |error: *mut NSError| { let _ = send.send(error.is_null()); });
@@ -284,6 +307,16 @@ mod tests {
         assert!(notice_text(&notice).is_err());
         notice.remaining = None;
         assert!(notice_text(&notice).is_err());
+    }
+
+    #[test]
+    fn test_notice_is_labeled_and_uses_the_localized_weekly_formatter() {
+        use crate::i18n::{text_for, Language};
+        let en = text_for(Language::En);
+        assert_eq!(en.test_notification_title, "MeterLuma usage (test)");
+        assert_eq!(test_notification_body(en).unwrap(), "Codex · Weekly: 20% left · resets in 2d 3h.");
+        let fr = text_for(Language::Fr);
+        assert_eq!(test_notification_body(fr).unwrap(), "Codex · Hebdomadaire : 20 % restants · réinitialisation dans 2j 3h.");
     }
 
     #[test]

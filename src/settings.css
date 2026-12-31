@@ -55,7 +55,10 @@
   }
   .notification-actions summary { list-style: none; }
   .settings-group .notification-actions summary::-webkit-details-marker { display: none; }
-  .notification-actions summary svg { flex: none; color: var(--panel-muted); }
+  .notification-actions .notification-test { color: var(--brand-text); font-weight: 500; }
+  .notification-actions button:disabled { cursor: default; }
+  .notification-actions svg { flex: none; }
+  .notification-actions :is(summary, button:not(.notification-test)) svg { color: var(--panel-muted); }
   .notification-actions summary:dir(rtl) svg { transform: scaleX(-1); }
   .notification-actions details[open] summary svg { transform: rotate(90deg); }
   .settings-group .notification-actions :is(.quick-text-button, summary):is(:hover, :focus-visible) { background: transparent; color: var(--brand-text); }

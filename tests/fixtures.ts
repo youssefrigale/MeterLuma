@@ -82,7 +82,7 @@ export async function nativeBridge(page: Page, options: BridgeOptions) {
       const id = String(args.providerId ?? '');
       if (command === 'discover_local_providers') return options.localProviders ?? [];
       const step = options.rising ? calls.filter(call => call.command === 'refresh_provider' && call.args.providerId === id).length - 1 : 0;
-      if (state.holdNative && ['refresh_provider', 'read_usage_history', 'connect_account_token', 'connect_additional_provider', 'refresh_additional_provider', 'set_panel_shortcut'].includes(command)) await new Promise<void>(resolve => waiting.push(resolve));
+      if (state.holdNative && ['refresh_provider', 'read_usage_history', 'connect_account_token', 'connect_additional_provider', 'refresh_additional_provider', 'set_panel_shortcut', 'send_test_notification'].includes(command)) await new Promise<void>(resolve => waiting.push(resolve));
       if (command === 'connect_additional_provider' || command === 'refresh_additional_provider') {
         if (command === 'connect_additional_provider' && options.additionalTokenError) throw options.additionalTokenError;
         const provider = options.additional?.[id];
@@ -119,7 +119,7 @@ export async function nativeBridge(page: Page, options: BridgeOptions) {
       if (command === 'open_preferences_import') return state.preferenceImport;
       if (command === 'notification_permission') return options.notificationPermission ?? 'not_determined';
       if (command === 'request_notification_permission') return options.requestedNotificationPermission ?? options.notificationPermission ?? 'not_determined';
-      if (command === 'queue_usage_notification') { if (options.notificationError) throw 'macOS did not accept the usage notification.'; return; }
+      if (command === 'queue_usage_notification' || command === 'send_test_notification') { if (options.notificationError) throw 'macOS did not accept the usage notification.'; return; }
       if (command === 'panel_pinned') return state.panelPinned;
       if (command === 'set_panel_pinned') {
         if (options.panelError) throw 'Synthetic panel setting error';

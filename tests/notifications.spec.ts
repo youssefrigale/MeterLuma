@@ -1,7 +1,7 @@
 import { navigate } from './navigation';
 import { test, expect } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { LEGAL, nativeBridge, nativeCalls, countCalls, SETTINGS_KEY } from './fixtures';
+import { LEGAL, nativeBridge, nativeCalls, countCalls, holdNative, releaseNative, SETTINGS_KEY } from './fixtures';
 
 const HISTORY = 'meterluma.notification-history.v1';
 const now = new Date('2026-10-27T10:00:00Z');
@@ -18,7 +18,7 @@ test('notification actions align with the settings labels and expand by keyboard
     const check = section.getByRole('button', { name: 'Check notification settings again' });
     const history = section.locator('summary');
     await expect(page.locator('.dial-view')).toHaveCSS('background-image', 'none');
-    for (const row of [check, history]) {
+    for (const row of [section.getByRole('button', { name: 'Send test notification' }), check, history]) {
       await expect(row).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
       await expect(row).toHaveCSS('padding-inline-start', '0px');
       expect((await row.boundingBox())!.x).toBeCloseTo((await section.locator('.quick-check').first().boundingBox())!.x, 0);
@@ -29,6 +29,55 @@ test('notification actions align with the settings labels and expand by keyboard
     await history.press('Enter');
     await expect(section.getByRole('button', { name: 'Clear notification history' })).toBeHidden();
   }
+});
+
+test('a manual preview works with alerts off, without account data, history or duplicate sends', async ({ page }) => {
+  await nativeBridge(page, { settings: { legalVersion: LEGAL, enabled: [], liveProviders: [] }, notificationPermission: 'authorized' });
+  await page.goto('/'); await navigate(page, 'Settings');
+  const button = page.getByRole('button', { name: 'Send test notification' });
+  await expect(button).toBeEnabled();
+  await holdNative(page);
+  await button.press('Enter');
+  const pending = page.getByRole('button', { name: 'Sending test…' });
+  await expect(pending).toBeDisabled();
+  await pending.evaluate(button => (button as HTMLButtonElement).click());
+  await releaseNative(page);
+  await expect(page.getByRole('button', { name: 'Test notification sent' })).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: 'Send usage notifications' })).not.toBeChecked();
+  expect((await nativeCalls(page)).filter(call => call.command === 'send_test_notification').map(call => call.args)).toEqual([{}]);
+  expect(await countCalls(page, 'request_notification_permission')).toBe(0);
+  expect(await countCalls(page, 'queue_usage_notification')).toBe(0);
+  expect(await page.evaluate(key => localStorage.getItem(key), HISTORY)).toBeNull();
+});
+
+for (const result of ['authorized', 'denied'] as const) test(`a test prompts only on demand and respects ${result} permission`, async ({ page }) => {
+  await nativeBridge(page, { settings, notificationPermission: 'not_determined', requestedNotificationPermission: result });
+  await page.goto('/'); await navigate(page, 'Settings');
+  const button = page.getByRole('button', { name: 'Send test notification' });
+  await expect(button).toBeEnabled();
+  expect(await countCalls(page, 'request_notification_permission')).toBe(0);
+  await button.click();
+  if (result === 'authorized') await expect(page.getByRole('button', { name: 'Test notification sent' })).toBeVisible();
+  else {
+    await expect(page.getByRole('button', { name: 'Open System Settings', exact: true })).toBeVisible();
+    await expect(button).toBeDisabled();
+  }
+  expect(await countCalls(page, 'request_notification_permission')).toBe(1);
+  expect(await countCalls(page, 'send_test_notification')).toBe(result === 'authorized' ? 1 : 0);
+  await expect(page.getByRole('checkbox', { name: 'Send usage notifications' })).not.toBeChecked();
+});
+
+test('a failed preview can be retried and does not pause real notifications', async ({ page }) => {
+  await nativeBridge(page, { settings, notificationPermission: 'authorized', notificationError: true,
+    quotas: { codex: { metrics: [{ label: 'Weekly', usedPercent: 95, resetIn: 3_600_000 }] } } });
+  await page.goto('/'); await navigate(page, 'Settings');
+  const button = page.getByRole('button', { name: 'Send test notification' });
+  await button.click();
+  await expect(page.getByText(/Couldn’t send the test/)).toBeVisible();
+  await expect(button).toBeEnabled();
+  expect(await page.evaluate(key => localStorage.getItem(key), HISTORY)).toBeNull();
+  await page.getByRole('checkbox', { name: 'Send usage notifications' }).check();
+  await expect.poll(() => countCalls(page, 'queue_usage_notification')).toBe(1);
 });
 
 test('notifications require a separate opt-in, exclude account labels, group thresholds and survive reload without replay', async ({ page }, testInfo) => {
@@ -65,6 +114,7 @@ for (const permission of ['denied', 'unsupported', 'unavailable'] as const) test
   await nativeBridge(page, { settings, notificationPermission: permission, requestedNotificationPermission: permission });
   await page.goto('/'); await navigate(page, 'Settings');
   const enabled = page.getByRole('checkbox', { name: 'Send usage notifications', exact: true });
+  await expect(page.getByRole('button', { name: 'Send test notification' })).toBeDisabled();
   if (permission === 'denied') {
     await expect(enabled).toBeEnabled(); await enabled.click();
     await expect(page.getByText('Notifications are not allowed. Enable MeterLuma in system notification settings, then check again.')).toBeVisible();

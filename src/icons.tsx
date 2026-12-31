@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react';
 import {
   RiLayoutGridLine, RiLayoutGridFill, RiBarChart2Line, RiBarChart2Fill, RiLinksLine, RiLinksFill,
-  RiSettings3Line, RiSettings3Fill, RiArrowRightLine, RiRefreshLine,
+  RiSettings3Line, RiSettings3Fill, RiNotification3Line, RiArrowRightLine, RiRefreshLine,
   RiSunLine, RiMoonClearLine, RiComputerLine, RiTimeLine, RiCheckLine,
   RiCloseLine, RiArrowRightSLine, RiSparkling2Line, RiDownload2Line,
   RiInformationLine, RiInformationFill, RiEyeLine, RiExternalLinkLine,
@@ -14,6 +14,7 @@ const icons = {
   activity: RiBarChart2Line,
   link: RiLinksLine,
   settings: RiSettings3Line,
+  bell: RiNotification3Line,
   arrow: RiArrowRightLine,
   refresh: RiRefreshLine,
   sun: RiSunLine,

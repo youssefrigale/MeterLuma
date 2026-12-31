@@ -6,7 +6,7 @@ import type { NotificationPreferences } from './notificationPreferences';
 import { m } from './i18n';
 
 export function NotificationSettings({ notifications }: { notifications: ReturnType<typeof useUsageNotifications> }) {
-  const { preferences, permission, busy, error } = notifications;
+  const { preferences, permission, busy, error, testState } = notifications;
   const unavailable = !isTauri() || permission === 'unsupported' || permission === 'unavailable' || permission === undefined;
   const text = m.settings.notifications;
   const state = !isTauri() ? text.unsupported : permission === 'unavailable' || permission === 'unsupported' ? text.unavailable : permission === 'authorized' ? text.allowed : permission === 'provisional' ? text.provisional : permission === 'denied' ? text.denied : permission === 'not_determined' ? text.notDetermined : text.checking;
@@ -21,7 +21,12 @@ export function NotificationSettings({ notifications }: { notifications: ReturnT
     {error && <p role="status">{error}</p>}
     {permission === 'denied' && <><p>{text.deniedHelp}</p><button className="quick-text-button" disabled={busy} onClick={() => void notifications.openSettings()}>{text.openSettings}</button></>}
     {isTauri() && <div className="notification-actions">
-      <button className="quick-text-button" disabled={busy} onClick={() => void notifications.readPermission()}>{text.checkAgain}</button>
+      <button type="button" className="quick-text-button notification-test" disabled={busy || unavailable || permission === 'denied' || testState === 'sent'} onClick={() => void notifications.sendTest()}>
+        <span aria-live="polite">{testState === 'sending' ? text.sendingTest : testState === 'sent' ? text.testSent : text.sendTest}</span>
+        <Icon name={testState === 'sent' ? 'check' : 'bell'} size={16}/>
+      </button>
+      {testState === 'failed' && permission !== 'denied' && <p role="status">{text.testFailed}</p>}
+      <button className="quick-text-button" disabled={busy} onClick={() => void notifications.readPermission()}>{text.checkAgain}<Icon name="refresh" size={16}/></button>
       <details>
         <summary>{text.history}<Icon name="chevron" size={16}/></summary>
         <p>{text.historyDescription}</p>
