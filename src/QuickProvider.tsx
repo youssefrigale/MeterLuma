@@ -7,6 +7,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useState } from 'react';
 import { ClaudeExtraUsage } from './ClaudeExtraUsage';
 import { Icon } from './icons';
+import { UsageInsights } from './UsageInsights';
 import { UsageHistory } from './UsageHistory';
 import { retryCountdown } from './providerState';
 import { m, nativeText } from './i18n';
@@ -132,6 +133,7 @@ export function QuickProvider({ provider, settings, now, detailed = false, conne
     {detailed && metrics.length > 2 && <details className="quick-more-limits"><summary>{m.provider.limits.more(metrics.length - 2)}</summary>{ordered.slice(2).map(metric => <QuotaMetric key={metric.label} provider={provider} metric={metric} settings={settings} now={now}/>)}</details>}
     {!settings.demo && provider.id === 'claude' && !provider.cached && metrics.length > 0 && provider.fetchedAt != null && <p className="quick-detail-caption" title={formatDateTime(provider.fetchedAt, settings.timeFormat)}>{m.provider.limits.lastChecked(formatTime(provider.fetchedAt, settings.timeFormat))}</p>}
     {detailed && provider.id === 'cursor' && <UnofficialNote className="quick-info"/>}
+    {detailed && <UsageInsights provider={provider} primary={primary} now={now} demo={settings.demo}/>}
     {detailed && <ProviderTabs name={provider.name} models={models()} plan={plan()}>{activity()}</ProviderTabs>}
   </article>;
 }

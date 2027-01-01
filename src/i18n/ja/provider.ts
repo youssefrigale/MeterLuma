@@ -2,6 +2,17 @@ import { num } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  insights: {
+    today: "今日の目安",
+    detail: "上限全体に対して今日あとどれくらい使えるかの目安です。使用量に応じて更新され、残りの枠をリセットまでの時間で均等に配分します。",
+    share: "カードを共有",
+    limit: "利用枠",
+    tokens: "トークン",
+    privacy: "表示された情報だけを保存します。投稿はされません。",
+    save: "PNG を保存",
+    saved: "PNG を保存しました",
+    error: "画像を作成または保存できませんでした。もう一度お試しください。",
+  },
   dial: { activity: "アクティビティ", models: "モデル", weekly: "週間上限", options: (name: string) => `${name} のオプション`, toggle: "使用率と残りの割合を切り替える", today: "今日のトークン" },
   health: { short: "接続状態", heading: "接続状態", attempt: "最終試行", success: "最後に取得した日時", next: "次回の確認", refresh: "この接続を更新" },
   meter: {

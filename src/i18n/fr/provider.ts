@@ -4,6 +4,17 @@ import type { Messages } from '../en';
 const tokenCount = (tokens: number) => plural(tokens, { one: `${num(tokens)} token`, many: `${num(tokens)} de tokens`, other: `${num(tokens)} tokens` });
 
 export const provider: Messages['provider'] = {
+  insights: {
+    today: "Budget du jour",
+    detail: "Part du quota total conseillée pour le reste de la journée. Elle évolue selon votre utilisation et répartit le solde uniformément jusqu’à la réinitialisation.",
+    share: "Partager",
+    limit: "Quota",
+    tokens: "Tokens",
+    privacy: "Seuls les détails affichés sont enregistrés. Rien n’est publié.",
+    save: "Enregistrer le PNG",
+    saved: "PNG enregistré",
+    error: "Impossible de créer ou d’enregistrer l’image. Réessayez.",
+  },
   dial: { activity: "Activité", models: "Modèles", weekly: "Limite hebdomadaire", options: (name: string) => `Options de ${name}`, toggle: "Afficher la part utilisée ou restante", today: "Jetons aujourd’hui" },
   health: { short: "État", heading: "État de la connexion", attempt: "Dernière tentative", success: "Dernier relevé réussi", next: "Prochaine vérification", refresh: "Actualiser cette connexion" },
   meter: {

@@ -3,7 +3,7 @@ import {
   RiLayoutGridLine, RiLayoutGridFill, RiBarChart2Line, RiBarChart2Fill, RiLinksLine, RiLinksFill,
   RiSettings3Line, RiSettings3Fill, RiNotification3Line, RiArrowRightLine, RiRefreshLine,
   RiSunLine, RiMoonClearLine, RiComputerLine, RiTimeLine, RiCheckLine,
-  RiCloseLine, RiArrowRightSLine, RiSparkling2Line, RiDownload2Line,
+  RiCloseLine, RiArrowRightSLine, RiSparkling2Line, RiDownload2Line, RiShareBoxLine,
   RiInformationLine, RiInformationFill, RiEyeLine, RiExternalLinkLine,
   RiArrowUpSLine, RiArrowDownSLine, RiLogoutBoxRLine, RiDraggable, RiMoreLine,
 } from '@remixicon/react';
@@ -26,6 +26,7 @@ const icons = {
   chevron: RiArrowRightSLine,
   spark: RiSparkling2Line,
   download: RiDownload2Line,
+  share: RiShareBoxLine,
   info: RiInformationLine,
   eye: RiEyeLine,
   external: RiExternalLinkLine,

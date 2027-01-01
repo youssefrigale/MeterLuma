@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- **Today’s budget** estimates how much of your weekly or monthly limit you can use for the rest of today. It adjusts as you use your allowance.
+- **Share card** previews a square image of your remaining allowance or seven days of recorded token activity. Choose **Save PNG** to save the preview locally. You decide where to share it.
+
 ## 0.1.9 (2026-12-31)
 
 - Open **Settings → Tools → Desktop notifications** and choose **Send test notification** to preview a Codex weekly alert on macOS or Windows.

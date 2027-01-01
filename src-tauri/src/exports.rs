@@ -1,3 +1,4 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
 use std::io::{Read, Write};
 use tauri_plugin_dialog::DialogExt;
 
@@ -20,7 +21,7 @@ impl SupportKind {
 struct Document {
     kind: &'static str,
     format: String,
-    content: String,
+    content: Vec<u8>,
 }
 
 impl Document {
@@ -30,7 +31,7 @@ impl Document {
     }
 }
 
-fn write_export(path: &std::path::Path, content: &str) -> Result<(), String> {
+fn write_export(path: &std::path::Path, content: &[u8]) -> Result<(), String> {
     let parent = path.parent().ok_or("Choose a local file for the export.")?;
     let temporary = parent.join(format!(
         ".MeterLuma-export-{}-{}",
@@ -49,7 +50,7 @@ fn write_export(path: &std::path::Path, content: &str) -> Result<(), String> {
         .map_err(|_| "The export could not be created in this folder.")?;
     // Replace only after a complete write, so a failed save cannot truncate the previous export.
     let written = file
-        .write_all(content.as_bytes())
+        .write_all(content)
         .and_then(|_| file.sync_all());
     drop(file);
     let saved = written.and_then(|_| std::fs::rename(&temporary, path));
@@ -93,6 +94,26 @@ async fn save_document(
     .map_err(|_| "The export dialog could not be opened.".to_string())?
 }
 
+fn usage_bytes(format: &str, content: String) -> Result<Vec<u8>, String> {
+    let invalid = "The export format or size is invalid.";
+    if content.len() > 8 * 1024 * 1024 {
+        return Err(invalid.into());
+    }
+    match format {
+        "csv" | "json" => Ok(content.into_bytes()),
+        "png" => {
+            let image = STANDARD.decode(content).map_err(|_| invalid)?;
+            if !image.starts_with(b"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR")
+                || !image.ends_with(b"\x00\x00\x00\x00IEND\xaeB\x60\x82")
+            {
+                return Err(invalid.into());
+            }
+            Ok(image)
+        }
+        _ => Err(invalid.into()),
+    }
+}
+
 #[tauri::command]
 pub async fn save_usage_export(
     app: tauri::AppHandle,
@@ -100,9 +121,7 @@ pub async fn save_usage_export(
     format: String,
     content: String,
 ) -> Result<bool, String> {
-    if !matches!(format.as_str(), "csv" | "json") || content.len() > 8 * 1024 * 1024 {
-        return Err("The export format or size is invalid.".into());
-    }
+    let content = usage_bytes(&format, content)?;
     save_document(
         app,
         window,
@@ -131,7 +150,7 @@ pub async fn save_support_export(
         Document {
             kind: kind.name(),
             format: "json".into(),
-            content,
+            content: content.into_bytes(),
         },
     )
     .await
@@ -192,6 +211,16 @@ pub async fn open_preferences_import(
 mod tests {
     use super::*;
     #[test]
+    fn image_export_keeps_png_bytes_and_rejects_text_or_truncated_files() {
+        let png = include_bytes!("../icons/32x32.png");
+        assert_eq!(usage_bytes("png", STANDARD.encode(png)).unwrap(), png.as_slice());
+        assert!(usage_bytes("png", STANDARD.encode(&png[..32])).is_err());
+        assert!(usage_bytes("png", STANDARD.encode(b"not an image")).is_err());
+        assert!(usage_bytes("png", "???".into()).is_err());
+        assert_eq!(usage_bytes("csv", "a,b".into()).unwrap(), b"a,b");
+    }
+
+    #[test]
     fn selected_preferences_are_bounded_utf8_and_never_rewritten() {
         let root = std::env::temp_dir().join(format!(
             "meterluma-preferences-{}-{}",
@@ -227,7 +256,7 @@ mod tests {
         std::fs::create_dir(&root).unwrap();
         let file = root.join("export.json");
         std::fs::write(&file, "previous export").unwrap();
-        write_export(&file, "complete replacement").unwrap();
+        write_export(&file, b"complete replacement").unwrap();
         assert_eq!(
             std::fs::read_to_string(&file).unwrap(),
             "complete replacement"
@@ -235,7 +264,7 @@ mod tests {
         let directory = root.join("keep");
         std::fs::create_dir(&directory).unwrap();
         std::fs::write(directory.join("original"), "keep this").unwrap();
-        assert!(write_export(&directory, "cannot replace this directory").is_err());
+        assert!(write_export(&directory, b"cannot replace this directory").is_err());
         assert_eq!(
             std::fs::read_to_string(directory.join("original")).unwrap(),
             "keep this"

@@ -2,6 +2,17 @@ import { num, plural } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  insights: {
+    today: "Cota de hoje",
+    detail: "Parcela sugerida do limite total para o restante do dia. Ela se ajusta ao uso e distribui o saldo por igual até a renovação.",
+    share: "Compartilhar",
+    limit: "Limite",
+    tokens: "Tokens",
+    privacy: "Só os dados exibidos aqui serão salvos. Nada será publicado.",
+    save: "Salvar PNG",
+    saved: "PNG salvo",
+    error: "Não foi possível criar ou salvar a imagem. Tente novamente.",
+  },
   dial: { activity: "Atividade", models: "Modelos", weekly: "Limite semanal", options: (name: string) => `Opções do ${name}`, toggle: "Alternar entre uso e saldo restante", today: "Tokens hoje" },
   health: { short: "Estado", heading: "Estado da conexão", attempt: "Última tentativa", success: "Última leitura bem-sucedida", next: "Próxima verificação", refresh: "Atualizar esta conexão" },
   meter: {

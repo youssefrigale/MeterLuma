@@ -49,6 +49,11 @@ You can also find the installers on [GitHub Releases](https://github.com/youssef
 - **Keep profiles separate.** Name each profile and select its logo in Overview to open that account.
 - **Customize the panel.** Choose a light or dark theme, reset-time format and refresh interval. The interface supports English, French, Arabic, Spanish, Japanese, Brazilian Portuguese and German. Dates and currency follow your language and region.
 
+### In development for 0.2.0
+
+- **Today’s budget** appears below a live weekly or monthly dial with a known reset time. It spreads the remaining allowance evenly over the time until reset and shows the share for the rest of your local day. If you have 60% left, 60 hours until reset and 12 hours until midnight, the suggestion is 12% of your full limit. Select the budget for an explanation.
+- **Share card** opens a preview on a supported provider’s detail page. Choose **Allowance** or **Tokens** when both are available, then **Save PNG**. The token chart needs seven consecutive days of recorded history ending today. A cached quota cannot be used for an allowance card.
+
 ## MeterLuma skill for Codex and Claude Code
 
 Ask **“Will my Codex allowance last until the weekly reset?”** Compare remaining percentages and reset times from a MeterLuma JSON export, read saved Claude or Cursor limits, or request a live check through the signed-in Codex CLI.

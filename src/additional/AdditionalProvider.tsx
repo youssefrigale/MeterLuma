@@ -8,8 +8,9 @@ import { formatTime } from '../format';
 import { Modal } from '../Modal';
 import { ProviderPlan, ProviderTabs } from '../ProviderTabs';
 import { Icon } from '../icons';
+import { UsageInsights } from '../UsageInsights';
 import { QuotaMetric } from '../QuickProvider';
-import { visibleAdditionalReadings, additionalProvider, type AdditionalAmount, type AdditionalResult } from './model';
+import { visibleAdditionalReadings, additionalProvider, supportsLiveAdditionalQuota, type AdditionalAmount, type AdditionalResult } from './model';
 import { OverviewCardHeading, type CardFold } from '../OverviewCardHeading';
 import { m, nativeText } from '../i18n';
 import { num } from '../i18n/runtime';
@@ -48,6 +49,8 @@ export function AdditionalProvider({ result, settings, now, detailed = false, re
       <span>{nativeText(headline.label)}</span>
     </section>}
     {!detailed && activity}
+    {detailed && snapshot && supportsLiveAdditionalQuota(spec.id) &&
+      <UsageInsights provider={{ id: spec.id, cached: snapshot.cached }} primary={metrics[0]} now={now} demo={settings.demo}/>}
     {detailed && snapshot && <ProviderTabs name={spec.name} plan={<ProviderPlan plan={snapshot.plan ? nativeText(snapshot.plan) : null}
       connection={result.label} cached={snapshot.cached} fetchedAt={snapshot.fetchedAt} timeFormat={settings.timeFormat}/>}>
       {activity}

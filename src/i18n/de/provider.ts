@@ -2,6 +2,17 @@ import { num, plural } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  insights: {
+    today: "Tagesbudget",
+    detail: "Empfohlener Anteil des Gesamtlimits für den Rest des Tages. Er passt sich der Nutzung an und verteilt den Rest gleichmäßig bis zum Zurücksetzen.",
+    share: "Karte teilen",
+    limit: "Kontingent",
+    tokens: "Tokens",
+    privacy: "Nur die angezeigten Daten werden gespeichert. Es wird nichts veröffentlicht.",
+    save: "PNG speichern",
+    saved: "PNG gespeichert",
+    error: "Bild konnte nicht erstellt oder gespeichert werden. Bitte erneut versuchen.",
+  },
   dial: { activity: "Aktivität", models: "Modelle", weekly: "Wochenlimit", options: (name: string) => `${name}-Optionen`, toggle: "Zwischen Verbrauch und Rest wechseln", today: "Tokens heute" },
   health: { short: "Verbindung", heading: "Verbindungsstatus", attempt: "Letzter Versuch", success: "Letzte erfolgreiche Abfrage", next: "Nächste Prüfung", refresh: "Diese Verbindung aktualisieren" },
   meter: {

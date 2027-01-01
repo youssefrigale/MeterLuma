@@ -4,6 +4,17 @@ import type { Messages } from '../en';
 const tokenCount = (count: number) => plural(count, { zero: `${num(count)} رمز`, one: 'رمز واحد', two: 'رمزان', few: `${num(count)} رموز`, many: `${num(count)} رمزًا`, other: `${num(count)} رمز` });
 
 export const provider: Messages['provider'] = {
+  insights: {
+    today: "حصة اليوم",
+    detail: "النسبة المقترحة من الحد الإجمالي لبقية اليوم. تتغير مع الاستخدام وتوزّع المتبقي بالتساوي حتى تجدد الحصة.",
+    share: "مشاركة البطاقة",
+    limit: "الحصة",
+    tokens: "الرموز",
+    privacy: "يُحفظ فقط ما يظهر هنا. لن يُنشر أي شيء.",
+    save: "حفظ بصيغة PNG",
+    saved: "تم حفظ الصورة",
+    error: "تعذّر إنشاء الصورة أو حفظها. حاول مجددًا.",
+  },
   dial: { activity: "النشاط", models: "النماذج", weekly: "الحد الأسبوعي", options: (name: string) => `خيارات ${name}`, toggle: "التبديل بين المستخدم والمتبقي", today: "رموز اليوم" },
   health: { short: "الحالة", heading: "حالة الاتصال", attempt: "آخر محاولة", success: "آخر قراءة ناجحة", next: "الفحص التالي", refresh: "تحديث هذا الاتصال" },
   meter: {

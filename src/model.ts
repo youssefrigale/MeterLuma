@@ -1,3 +1,4 @@
+import { localDate } from './format';
 import { readCredentialWrites, type PendingCredentialWrite } from './connectionIntent';
 import { readTrayPin, type TrayPin } from './trayPin';
 import { notificationPreferences, type NotificationPreferences } from './notificationPreferences';
@@ -155,7 +156,6 @@ export function resetPreferences(current: Settings): Settings {
   return { ...defaults, enabled: [...current.enabled], providerOrder: [...defaults.providerOrder], legalVersion: current.legalVersion, claudeLive: current.claudeLive, liveProviders: current.liveProviders, tokenProviders: current.tokenProviders ?? [], pendingCredentialRemovals: current.pendingCredentialRemovals, pendingCredentialWrites: current.pendingCredentialWrites, ignoredLocalProviders: current.ignoredLocalProviders ?? [], profiles: current.profiles, alerts: current.alerts, additionalConnections: current.additionalConnections, panelShortcut: current.panelShortcut, notifications: current.notifications, language: current.language };
 }
 
-export const localDate = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 function sampleHistory(anchor: number): UsageHistory {
   const days = dailySpend.claude.map((spend, index) => { const date = new Date(anchor); date.setDate(date.getDate() - 13 + index); const total = Math.round(spend * 240_000); return { date: localDate(date), inputTokens: Math.round(total * .9), cachedInputTokens: Math.round(total * .7), cacheWriteTokens: 0, outputTokens: total - Math.round(total * .9), totalTokens: total, estimatedCostUsd: spend, unpricedTokens: 0 }; });
   return { available: true, partial: false, recordCount: 14, scannedAt: anchor, today: days[13].date, coverageStart: days[0].date, periodDays: 14, days, models: [{ name: 'Sample model A', totalTokens: Math.round(days.reduce((sum, day) => sum + day.totalTokens, 0) * .7) }, { name: 'Sample model B', totalTokens: Math.round(days.reduce((sum, day) => sum + day.totalTokens, 0) * .3) }] };

@@ -4,6 +4,17 @@ import { num, plural } from '../runtime';
 // providers and menu-bar warnings. Cards are about 300 points wide; meter captions share one line with a
 // reset countdown. Usage-window names such as "Session" and "Weekly" come from the native catalog.
 export const provider = {
+  insights: {
+    today: "Today’s budget",
+    detail: "Suggested share of your full limit for the rest of today. It updates with usage and spreads what’s left evenly until reset.",
+    share: "Share card",
+    limit: "Allowance",
+    tokens: "Tokens",
+    privacy: "Only the details shown here are saved. Nothing is posted.",
+    save: "Save PNG",
+    saved: "PNG saved",
+    error: "Couldn’t create or save the image. Try again.",
+  },
   dial: { activity: "Activity", models: "Models", weekly: "Weekly limit", options: (name: string) => `${name} options`, toggle: "Switch between used and remaining", today: "Tokens today" },
   health: { short: "Health", heading: "Connection health", attempt: "Last attempt", success: "Last successful reading", next: "Next check", refresh: "Refresh this connection" },
   meter: {

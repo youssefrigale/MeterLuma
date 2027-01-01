@@ -21,6 +21,7 @@ const clock = (timeFormat: TimeFormat): Intl.DateTimeFormatOptions => timeFormat
 export function formatTime(value: number, timeFormat: TimeFormat) { return new Date(value).toLocaleTimeString(activeLocale(), { hour: 'numeric', minute: '2-digit', ...clock(timeFormat) }); }
 export function formatDateTime(value: number, timeFormat: TimeFormat) { return new Date(value).toLocaleString(activeLocale(), { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', ...clock(timeFormat) }); }
 // History dates are local calendar days (YYYY-MM-DD); format them without a time-zone shift.
+export const localDate = (value: Date) => `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 export function formatDay(date: string, includeYear = false) { const [year, month, day] = date.split('-').map(Number); return new Date(year, month - 1, day).toLocaleDateString(activeLocale(), { month: 'short', day: 'numeric', ...(includeYear && { year: 'numeric' }) }); }
 export const count = (value: number) => value.toLocaleString(activeLocale());
 export const short = (value: number) => new Intl.NumberFormat(activeLocale(), { notation: 'compact', maximumFractionDigits: 1 }).format(value);

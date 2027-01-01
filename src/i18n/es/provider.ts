@@ -4,6 +4,17 @@ import type { Messages } from '../en';
 const tokenCount = (tokens: number) => plural(tokens, { one: `${num(tokens)} token`, many: `${num(tokens)} de tokens`, other: `${num(tokens)} tokens` });
 
 export const provider: Messages['provider'] = {
+  insights: {
+    today: "Presupuesto de hoy",
+    detail: "Parte del límite total sugerida para lo que queda de hoy. Se ajusta al uso y reparte el saldo uniformemente hasta el reinicio.",
+    share: "Compartir",
+    limit: "Cuota",
+    tokens: "Tokens",
+    privacy: "Solo se guarda lo que ves aquí. No se publica nada.",
+    save: "Guardar PNG",
+    saved: "PNG guardado",
+    error: "No se pudo crear o guardar la imagen. Vuelve a intentarlo.",
+  },
   dial: { activity: "Actividad", models: "Modelos", weekly: "Límite semanal", options: (name: string) => `Opciones de ${name}`, toggle: "Alternar entre uso y saldo restante", today: "Tokens de hoy" },
   health: { short: "Estado", heading: "Estado de la conexión", attempt: "Último intento", success: "Última lectura correcta", next: "Próxima comprobación", refresh: "Actualizar esta conexión" },
   meter: {

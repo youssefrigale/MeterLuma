@@ -1,0 +1,41 @@
+.usage-insights { margin-block-start: 12px; color: var(--panel-text); }
+.usage-insights-row, .usage-budget, .usage-share, .usage-card-save, .usage-card-switch {
+  display: flex; align-items: center; gap: 6px;
+}
+.usage-insights-row { flex-wrap: wrap; }
+.usage-insights button { font: inherit; cursor: pointer; border: none; }
+.usage-insights .usage-budget, .usage-insights .usage-share {
+  background: transparent; font-size: 12px; font-weight: 500; color: var(--panel-muted);
+  padding: 5px 0; min-height: 29px; text-align: start;
+}
+.usage-budget strong { color: var(--brand-text); font-size: 13px; font-variant-numeric: tabular-nums; }
+.usage-insights .usage-share { margin-inline-start: auto; color: var(--panel-text); }
+.usage-insights .usage-budget:is(:hover, :focus-visible, [aria-expanded=true]),
+.usage-insights .usage-share:is(:hover, :focus-visible) { color: var(--brand-text); }
+.usage-insights .usage-explanation, .usage-insights .usage-card-note {
+  color: var(--panel-muted); font-size: 12px; line-height: 1.45; margin: 4px 0 0;
+}
+.usage-insights + .provider-tabs { margin-block-start: 10px; }
+.usage-card-preview { display: block; width: 100%; aspect-ratio: 1; border-radius: 12px; }
+.usage-insights .usage-card-note { margin: 12px 0; text-align: center; color: var(--muted); }
+.usage-card-switch { padding: 3px; background: var(--bg); border-radius: 9px; margin-block-end: 12px; }
+.usage-card-switch button {
+  flex: 1; font-size: 13px; padding: 6px; border-radius: 7px; color: var(--muted); background: transparent;
+}
+.usage-card-switch button[aria-pressed=true] { background: var(--surface-raised); color: var(--text); font-weight: 600; }
+.usage-card-switch button:is(:hover, :focus-visible) { color: var(--brand-text); }
+.usage-insights .usage-card-save {
+  width: 100%; justify-content: center; padding: 10px; color: #19191c; background: #efd85c;
+  border-radius: 9px; font-size: 14px; font-weight: 600;
+}
+.usage-card-save:is(:hover, :focus-visible) { filter: brightness(1.08); }
+.usage-card-save:disabled { opacity: .6; cursor: wait; }
+
+/* Leave room for both limits and the footer on a 600-point display. */
+.quick-detail:has(.quota-dial ~ .quick-metric) .usage-insights { margin-block-start: 3px; }
+.quick-detail:has(.quota-dial ~ .quick-metric) .usage-insights button:is(.usage-budget, .usage-share) {
+  padding-block: 3px; min-height: 25px;
+}
+.quick-detail:has(.quota-dial ~ .quick-metric) .usage-insights + .provider-tabs { margin-block-start: 5px; }
+.quick-detail:has(.quota-dial ~ .quick-metric) .usage-insights + .provider-tabs .quick-tabs { margin-bottom: 6px; }
+.quick-detail:has(.quota-dial ~ .quick-metric) .usage-insights + .provider-tabs .dial-counts > div { min-height: 27px; }

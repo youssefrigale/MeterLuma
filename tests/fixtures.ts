@@ -146,4 +146,4 @@ export const holdNative = (page: Page) => page.evaluate(() => { (window as unkno
 export const releaseNative = (page: Page, newestFirst = false) => page.evaluate(newestFirst => (window as unknown as { releaseNative: (newestFirst: boolean) => void }).releaseNative(newestFirst), newestFirst);
 export const countCalls = async (page: Page, command: string) => (await nativeCalls(page)).filter(call => call.command === command).length;
 export const nativeCalls = (page: Page) => page.evaluate(() => (window as unknown as { nativeCalls: NativeCall[] }).nativeCalls);
-export const lastExport = (page: Page, format: 'csv' | 'json') => page.evaluate(format => (window as unknown as { nativeCalls: NativeCall[] }).nativeCalls.filter(call => call.command === 'save_usage_export' && call.args.format === format).at(-1)?.args.content as string ?? '', format);
+export const lastExport = (page: Page, format: 'csv' | 'json' | 'png') => page.evaluate(format => (window as unknown as { nativeCalls: NativeCall[] }).nativeCalls.filter(call => call.command === 'save_usage_export' && call.args.format === format).at(-1)?.args.content as string ?? '', format);
