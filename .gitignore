@@ -41,9 +41,8 @@ artifacts/local/
 *.keystore
 *.snk
 
-# Local Claude Code state
-.claude/worktrees/
-.claude/settings.local.json
+# Local development settings
+.claude/
 
 # OS clutter
 .DS_Store
