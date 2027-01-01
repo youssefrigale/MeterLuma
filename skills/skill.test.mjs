@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, symlinkSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, existsSync, rmSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { report } from './meterluma/scripts/report.mjs';
@@ -65,7 +65,7 @@ test('install in a disposable home for both agents, read export and cache, prese
   const run = (...args) => spawnSync(process.execPath, args, { encoding: 'utf8', env });
   const installer = join(import.meta.dirname, 'install.mjs');
   assert.equal(run(installer, 'both').status, 0);
-  assert.equal(run(installer, 'both').status, 1);
+  assert.match(run(installer, 'both').stdout, /Already installed/);
   const snapshot = { ...profile, fetchedAt: Date.now(), metrics: [{ ...weekly, resetAt: Date.now() + 3600000 }] };
   const exportPath = join(home, 'MeterLuma-usage.json');
   const cache = join(home, process.platform === 'darwin' ? 'Library/Caches' : '', 'app.meterluma.desktop');
@@ -94,4 +94,24 @@ test('install in a disposable home for both agents, read export and cache, prese
     assert.equal(failed.status, 1);
     assert.doesNotMatch(failed.stderr, /PRIVATE/);
   }
+});
+
+test('install one agent, add the other and preserve local edits', t => {
+  const home = mkdtempSync(join(tmpdir(), 'MeterLuma install '));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = { ...process.env, HOME: home, USERPROFILE: home };
+  const run = choice => spawnSync(process.execPath, [join(import.meta.dirname, 'install.mjs'), choice], { env });
+  const codex = join(home, '.agents', 'skills', 'meterluma', 'SKILL.md');
+  const claude = join(home, '.claude', 'skills', 'meterluma', 'SKILL.md');
+  assert.equal(run('wrong').status, 1);
+  assert.equal(run('claude').status, 0);
+  assert.equal(existsSync(codex), false);
+  const saved = readFileSync(claude);
+  writeFileSync(claude, 'my changes');
+  assert.equal(run('both').status, 1);
+  assert.equal(readFileSync(claude, 'utf8'), 'my changes');
+  assert.equal(existsSync(codex), false);
+  writeFileSync(claude, saved);
+  assert.equal(run('both').status, 0);
+  assert.deepEqual(readFileSync(codex), saved);
 });

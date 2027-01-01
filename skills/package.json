@@ -1,0 +1,18 @@
+{
+  "name": "meterluma-skill",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Install MeterLuma for Codex and Claude Code",
+  "license": "SEE LICENSE IN meterluma/LICENSE",
+  "engines": { "node": ">=22" },
+  "bin": { "meterluma-skill": "install.mjs" },
+  "files": [
+    "install.mjs",
+    "meterluma/LICENSE",
+    "meterluma/SKILL.md",
+    "meterluma/agents/openai.yaml",
+    "meterluma/assets/mark.svg",
+    "meterluma/scripts/codex.mjs",
+    "meterluma/scripts/report.mjs"
+  ]
+}

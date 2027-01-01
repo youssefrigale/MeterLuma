@@ -53,7 +53,13 @@ You can also find the installers on [GitHub Releases](https://github.com/youssef
 
 Ask **“Will my Codex allowance last until the weekly reset?”** Compare remaining percentages and reset times from a MeterLuma JSON export, read saved Claude or Cursor limits, or request a live check through the signed-in Codex CLI.
 
-[Install the skill](skills/) · [Read the instructions](skills/meterluma/SKILL.md)
+Install the skill for both agents in Terminal or PowerShell with [Node.js 22+](https://nodejs.org/en/download).
+
+```sh
+npx https://meterluma.com/skill/1.0.0.tgz both
+```
+
+[Choose one agent](https://meterluma.com/skill/#install) · [Install instructions](skills/) · [Inspect the installer](skills/install.mjs)
 
 Use `$meterluma` in Codex or `/meterluma` in Claude Code. The helper runs locally with Node.js 22 or newer. The agent receives the summary, which can reach its AI provider. Keep the raw export private.
 

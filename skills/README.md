@@ -1,20 +1,22 @@
 # MeterLuma for Codex and Claude Code
 
-[**Download MeterLuma Skill 1.0.0**](https://github.com/youssefrigale/MeterLuma/raw/main/skills/MeterLuma-Skill-1.0.0.zip) · [Inspect the skill](meterluma/SKILL.md) · [Inspect the installer](install.mjs)
+[**Install online**](https://meterluma.com/skill/#install) · [Inspect the skill](meterluma/SKILL.md) · [Inspect the installer](install.mjs)
 
-Check remaining usage, reset times and weekly pace from either agent. Free for [personal use](../LICENSE). Requires [Node.js 22+](https://nodejs.org/en/download) on macOS or Windows and a local agent with permission to run Node.
+Check remaining usage, reset times and weekly pace from either agent. Free for [personal use](../LICENSE).
 
 ## Install
 
-Extract the ZIP and open Terminal or PowerShell in the folder containing `install.mjs`. If you cloned this repository, open its `skills` folder instead. Run one command.
+With [Node.js 22+](https://nodejs.org/en/download) and your agent installed, run one command in Terminal on macOS or PowerShell on Windows. The command fetches the installer directly from meterluma.com. Confirm the npx prompt if it appears. If PowerShell blocks the npx script, use `npx.cmd` in place of `npx`.
 
-| Agent | Install command | Try it after restarting the agent |
-| --- | --- | --- |
-| Codex | `node install.mjs codex` | `$meterluma Check my live Codex limits.` |
-| Claude Code | `node install.mjs claude` | `/meterluma How much cached Claude usage is left?` |
-| Both | `node install.mjs both` | `/meterluma Compare my weekly limits from my export.` |
+| Install for | Command |
+| --- | --- |
+| Both | `npx https://meterluma.com/skill/1.0.0.tgz both` |
+| Codex | `npx https://meterluma.com/skill/1.0.0.tgz codex` |
+| Claude Code | `npx https://meterluma.com/skill/1.0.0.tgz claude` |
 
-The installer copies this skill to `~/.agents/skills/meterluma` for Codex or `~/.claude/skills/meterluma` for Claude Code. It leaves existing installations alone. For a custom skills directory, copy the extracted `meterluma` folder there manually. Move that folder aside to uninstall or before upgrading. Restart your agent after changes.
+Restart Codex and type `$meterluma` or restart Claude Code and type `/meterluma`.
+
+The installer copies the skill into `~/.agents/skills/meterluma` for Codex or `~/.claude/skills/meterluma` for Claude Code. Running the command again skips identical installations. It stops before writing if a selected folder contains a conflicting version. Move that folder aside to upgrade or uninstall. For a custom skills directory, copy [meterluma](meterluma/) there from a checkout.
 
 ## Choose the right reading
 
@@ -27,6 +29,4 @@ The helper reads JSON locally. Your agent and its AI provider may see the result
 
 ## Verify
 
-SHA-256 of the ZIP is `18f8d5684b6e3485f53079fd5656ca944c987033c454613f60aac6082abc6340`. Check with `shasum -a 256 MeterLuma-Skill-1.0.0.zip` on Mac or `Get-FileHash .\MeterLuma-Skill-1.0.0.zip` in PowerShell.
-
-From the repository root, run `node --test skills/skill.test.mjs` for synthetic tests. Rebuild the same ZIP with `python3 skills/package.py`. The ZIP includes only the installer, helper scripts, skill instructions, interface metadata, mark and license.
+The [package manifest](package.json) lists the included files. There are no runtime dependencies beyond Node.js and the selected agent. From the repository root, run `node --test skills/skill.test.mjs` for synthetic tests. To inspect the package locally, run `npm pack --ignore-scripts` in the skills folder.
