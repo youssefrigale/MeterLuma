@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2027-01-01)
 
 - **Today’s budget** estimates how much of your weekly or monthly limit you can use for the rest of today. It adjusts as you use your allowance.
 - Open **Recap** in Codex or Claude details to compare the last seven days with the previous seven, see your busiest day and find the model that used the most tokens. Incomplete weeks are labeled.

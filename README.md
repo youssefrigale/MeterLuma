@@ -15,12 +15,12 @@
 
 ## Availability
 
-**MeterLuma 0.1.9** is free for personal use. Both installers are **unsigned**. [Verify your download](https://meterluma.com/setup/) with the [published checksums](https://downloads.meterluma.com/0.1.9/SHA256SUMS.txt) before opening it.
+**MeterLuma 0.2.0** is free for personal use. Both installers are **unsigned**. [Verify your download](https://meterluma.com/setup/) with the [published checksums](https://downloads.meterluma.com/0.2.0/SHA256SUMS.txt) before opening it.
 
 | Platform | Download | First launch |
 | --- | --- | --- |
-| macOS 13+ · Apple silicon and Intel | [Universal DMG](https://downloads.meterluma.com/0.1.9/MeterLuma_0.1.9_universal.dmg) | Drag MeterLuma into Applications and open it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**. |
-| Windows 10 and 11 · x64 | [Windows installer](https://downloads.meterluma.com/0.1.9/MeterLuma_0.1.9_x64-setup.exe) | If SmartScreen appears, choose **More info → Run anyway**. The installer adds WebView2 if needed. |
+| macOS 13+ · Apple silicon and Intel | [Universal DMG](https://downloads.meterluma.com/0.2.0/MeterLuma_0.2.0_universal.dmg) | Drag MeterLuma into Applications and open it. If macOS blocks it, go to **System Settings → Privacy & Security → Open Anyway**. |
+| Windows 10 and 11 · x64 | [Windows installer](https://downloads.meterluma.com/0.2.0/MeterLuma_0.2.0_x64-setup.exe) | If SmartScreen appears, choose **More info → Run anyway**. The installer adds WebView2 if needed. |
 
 Prefer [Homebrew](https://github.com/MeterLuma/homebrew-tap) on Mac? The same unsigned build and first-launch steps apply.
 
@@ -49,7 +49,7 @@ You can also find the installers on [GitHub Releases](https://github.com/youssef
 - **Keep profiles separate.** Name each profile and select its logo in Overview to open that account.
 - **Customize the panel.** Choose a light or dark theme, reset-time format and refresh interval. The interface supports English, French, Arabic, Spanish, Japanese, Brazilian Portuguese and German. Dates and currency follow your language and region.
 
-### In development for 0.2.0
+### New in 0.2.0
 
 - **Today’s budget** appears below a live weekly or monthly dial with a known reset time. It spreads the remaining allowance evenly over the time until reset and shows the share for the rest of your local day. If you have 60% left, 60 hours until reset and 12 hours until midnight, the suggestion is 12% of your full limit. Select the budget for an explanation.
 - **Recap** shows the last seven local dates for a Codex or Claude profile with recorded history. See the token total, busiest date and most-used model by token count. A percentage compares the two most recent seven-day periods when both are complete and the earlier total is above zero. Today is still in progress.
