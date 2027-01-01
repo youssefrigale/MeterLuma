@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#availability"><strong>Download</strong></a> &nbsp;·&nbsp;
   <a href="https://meterluma.com/">Try the interactive preview</a> &nbsp;·&nbsp;
-  <a href="https://www.youtube.com/shorts/3qTLby6LNoQ">Watch the demo</a> &nbsp;·&nbsp;
+  <a href="https://www.youtube.com/shorts/WP2Oc9mRChs">Watch the 0.2.0 demo</a> &nbsp;·&nbsp;
   <a href="skills/">Agent skill</a> &nbsp;·&nbsp;
   <a href="#supported-providers">Providers</a> &nbsp;·&nbsp;
   <a href="#privacy">Privacy</a>
@@ -44,12 +44,14 @@ You can also find the installers on [GitHub Releases](https://github.com/youssef
 </p>
 
 - **Plan around resets.** Overview highlights accounts with 25% or less remaining. In **Settings → Tools → Custom usage alerts**, choose a provider, a quota window and a threshold. For example, set **Codex · Weekly · 20% left** and select **Add alert**. Enable desktop notifications and custom thresholds to see the latest percentage and time until reset while you work.
-- **Preview a notification.** Go to **Settings → Tools → Desktop notifications → Send test notification**. You’ll see a labeled Codex example with 20% left. You can try it without connecting an account or turning on automatic alerts. [Notification guide](https://meterluma.com/setup/#test-notification)
+- **Preview a notification.** Go to **Settings → Tools → Desktop notifications → Send test notification**. You’ll see a labeled Codex example with 20% left. You can try it without connecting an account or turning on automatic alerts. [Notification guide](https://meterluma.com/setup/#test-notification) · [Watch the 20% alert demo](https://www.youtube.com/shorts/3qTLby6LNoQ)
 - **Compare models.** Review 30, 90 or 365 days of recorded Claude Code and Codex activity. Export usage as CSV or JSON.
 - **Keep profiles separate.** Name each profile and select its logo in Overview to open that account.
 - **Customize the panel.** Choose a light or dark theme, reset-time format and refresh interval. The interface supports English, French, Arabic, Spanish, Japanese, Brazilian Portuguese and German. Dates and currency follow your language and region.
 
 ### New in 0.2.0
+
+See how to plan today’s usage, explore the weekly heatmap and save a shareable card. Watch the 21-second demo on [YouTube](https://www.youtube.com/shorts/WP2Oc9mRChs) or [X](https://x.com/meterluma/status/2139122301228474409).
 
 - **Today’s budget** appears below a live weekly or monthly dial with a known reset time. It spreads the remaining allowance evenly over the time until reset and shows the share for the rest of your local day. If you have 60% left, 60 hours until reset and 12 hours until midnight, the suggestion is 12% of your full limit. Select the budget for an explanation.
 - **Recap** shows the last seven local dates for a Codex or Claude profile with recorded history. See the token total, busiest date and most-used model by token count. A percentage compares the two most recent seven-day periods when both are complete and the earlier total is above zero. Today is still in progress.
