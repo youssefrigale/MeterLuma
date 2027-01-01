@@ -6,6 +6,12 @@ MeterLuma has no publisher account service, analytics, advertising, cloud sync, 
 
 What changed in revision 7: Claude session and weekly limits are available through an explicit **Connections → Enable live Claude usage** choice. Existing revision-6 installations keep their history-only access until that choice is confirmed. The confirmation saves the `claudeLive` preference and revision 7 acknowledgement locally; turning it off returns Claude to history only. New installations still require the personal-use license acknowledgement before provider discovery. Automatic discovery, explicit disconnects, hidden providers and paused custom profiles retain their existing behavior.
 
+## Optional skill for Codex and Claude Code
+
+The separately installed skill reads a MeterLuma usage export, or on request, cached snapshots for one provider. A cached entry can belong to an earlier sign-in. The helper does not look up account identities. A live Codex check asks the signed-in Codex CLI to contact OpenAI for rate limits. It does not submit a model prompt.
+
+The agent receives provider names, temporary profile numbers, window labels, percentages, timestamps, freshness, and available pace estimates. Its AI provider may process that summary under its own policies. The helper omits account labels, history, fingerprints, balances and credentials. Keep exports private. Installing the skill does not enable sharing in the desktop app.
+
 ## On your device
 
 Optional Claude extra-usage amounts are read from the same usage response only when enabled there. Currency and decimal precision must be returned before minor-unit amounts can be displayed. They remain in memory, are hidden when stale/cached, and are stripped from persistent quota fallback snapshots. They do not enter local token-value Cost totals, usage exports or diagnostic reports. No separate billing/profile endpoint is queried.

@@ -6,6 +6,7 @@
   <a href="#availability"><strong>Download</strong></a> &nbsp;·&nbsp;
   <a href="https://meterluma.com/">Try the interactive preview</a> &nbsp;·&nbsp;
   <a href="https://www.youtube.com/shorts/3qTLby6LNoQ">Watch the demo</a> &nbsp;·&nbsp;
+  <a href="skills/">Agent skill</a> &nbsp;·&nbsp;
   <a href="#supported-providers">Providers</a> &nbsp;·&nbsp;
   <a href="#privacy">Privacy</a>
 </p>
@@ -47,6 +48,14 @@ You can also find the installers on [GitHub Releases](https://github.com/youssef
 - **Compare models.** Review 30, 90 or 365 days of recorded Claude Code and Codex activity. Export usage as CSV or JSON.
 - **Keep profiles separate.** Name each profile and select its logo in Overview to open that account.
 - **Customize the panel.** Choose a light or dark theme, reset-time format and refresh interval. The interface supports English, French, Arabic, Spanish, Japanese, Brazilian Portuguese and German. Dates and currency follow your language and region.
+
+## MeterLuma skill for Codex and Claude Code
+
+Ask **“Will my Codex allowance last until the weekly reset?”** Compare remaining percentages and reset times from a MeterLuma JSON export, read saved Claude or Cursor limits, or request a live check through the signed-in Codex CLI.
+
+[Install the skill](skills/) · [Read the instructions](skills/meterluma/SKILL.md)
+
+Use `$meterluma` in Codex or `/meterluma` in Claude Code. The helper runs locally with Node.js 22 or newer. The agent receives the summary, which can reach its AI provider. Keep the raw export private.
 
 ## Supported providers
 

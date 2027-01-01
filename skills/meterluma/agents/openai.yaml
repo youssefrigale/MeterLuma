@@ -1,0 +1,6 @@
+interface:
+  display_name: "MeterLuma"
+  short_description: "Check AI usage, reset times and weekly pace"
+  default_prompt: "Use $meterluma to show my remaining allowances and reset times."
+  icon_large: "./assets/mark.svg"
+  brand_color: "#efd85c"
