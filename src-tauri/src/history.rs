@@ -56,7 +56,7 @@ pub struct Day {
 pub struct Model { name: String, total_tokens: u64 }
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-pub struct History { rate_table_date: &'static str, period_days: u32, available: bool, partial: bool, record_count: usize, scanned_at: i64, today: String, coverage_start: Option<String>, days: Vec<Day>, models: Vec<Model> }
+pub struct History { rate_table_date: &'static str, period_days: u32, available: bool, partial: bool, record_count: usize, scanned_at: i64, today: String, coverage_start: Option<String>, days: Vec<Day>, models: Vec<Model>, weekly_top_model: Option<String> }
 
 // Narrow rows: message content, prompts and tool data are skipped by the parser and never stored.
 #[derive(Deserialize)]
@@ -167,18 +167,22 @@ fn extract(id: ProviderId, mut reader: impl BufRead) -> Extract {
 
 #[derive(Default)]
 struct Total { tokens: Tokens, unpriced: BTreeMap<String, u64>, cost: f64 }
+#[derive(Default)]
+struct ModelTotals { window: u64, week: u64 }
+
 struct Scanner {
-    claude: bool, days: BTreeMap<NaiveDate, Total>, models: HashMap<Arc<str>, u64>, seen: HashSet<Key>,
+    claude: bool, days: BTreeMap<NaiveDate, Total>, models: HashMap<Arc<str>, ModelTotals>, week_start: NaiveDate, seen: HashSet<Key>,
     messages: HashMap<Box<str>, (NaiveDate, Arc<str>, Tokens, bool)>, records: usize, partial: bool,
 }
 impl Scanner {
     fn new(id: ProviderId, today: NaiveDate, period_days: u32) -> Self {
         let days = (0..u64::from(period_days)).filter_map(|offset| today.checked_sub_days(Days::new(offset))).map(|date| (date, Total::default())).collect();
-        Self { claude: matches!(id, ProviderId::Claude), days, models: HashMap::new(), seen: HashSet::new(), messages: HashMap::new(), records: 0, partial: false }
+        let week_start = today.checked_sub_days(Days::new(6)).unwrap_or(NaiveDate::MIN);
+        Self { claude: matches!(id, ProviderId::Claude), days, week_start, models: HashMap::new(), seen: HashSet::new(), messages: HashMap::new(), records: 0, partial: false }
     }
     fn add(&mut self, date: NaiveDate, model: &Arc<str>, tokens: &Tokens, fast: bool) {
         if tokens.total_tokens == 0 { return; }
-        let model_total = self.models.get(model).copied().unwrap_or(0).checked_add(tokens.total_tokens);
+        let model_total = self.models.get(model).map_or(0, |counts| counts.window).checked_add(tokens.total_tokens);
         let Some(day) = self.days.get_mut(&date) else { return; };
         if !day.tokens.total_tokens.checked_add(tokens.total_tokens).is_some_and(|total| total <= SAFE_TOTAL) || !model_total.is_some_and(|total| total <= SAFE_TOTAL) { self.partial = true; return; }
         day.tokens.add(tokens);
@@ -189,7 +193,9 @@ impl Scanner {
             Some(value) => day.cost += value,
             None => *day.unpriced.entry(model.to_string()).or_default() += tokens.total_tokens,
         }
-        *self.models.entry(model.clone()).or_default() += tokens.total_tokens;
+        let counts = self.models.entry(model.clone()).or_default();
+        counts.window += tokens.total_tokens;
+        if date >= self.week_start { counts.week += tokens.total_tokens; }
         self.records += 1;
     }
     fn absorb(&mut self, records: &[Usage]) {
@@ -211,7 +217,13 @@ impl Scanner {
     }
     fn finish(mut self, available: bool, today: NaiveDate) -> History {
         for (_, (date, model, tokens, fast)) in std::mem::take(&mut self.messages) { self.add(date, &model, &tokens, fast); }
-        let mut models: Vec<Model> = self.models.into_iter().map(|(name, total_tokens)| Model { name: name.to_string(), total_tokens }).collect();
+        // The same deduplicated records drive both rankings, even across copied logs.
+        let weekly_top_model = self.models.iter()
+            .filter(|(_, counts)| counts.week > 0)
+            .max_by(|(a, left), (b, right)| left.week.cmp(&right.week).then_with(|| b.cmp(a)))
+            .filter(|(name, _)| name.as_ref() != "Unknown model")
+            .map(|(name, _)| name.to_string());
+        let mut models: Vec<Model> = self.models.into_iter().map(|(name, counts)| Model { name: name.to_string(), total_tokens: counts.window }).collect();
         models.sort_by(|a, b| b.total_tokens.cmp(&a.total_tokens).then_with(|| a.name.cmp(&b.name)));
         // Days before the first recorded usage are not recorded (missing or deleted logs), not zero-cost days.
         let coverage = self.days.iter().find(|(_, day)| day.tokens.total_tokens > 0).map(|(date, _)| *date);
@@ -221,7 +233,7 @@ impl Scanner {
             let has_estimate = coverage.is_some_and(|start| date >= start) && (day.tokens.total_tokens == 0 || day.tokens.total_tokens > unpriced_tokens);
             Day { date: date.to_string(), estimated_cost_usd: has_estimate.then_some(day.cost), unpriced_tokens, unpriced_models: day.unpriced, tokens: day.tokens }
         }).collect();
-        History { rate_table_date: crate::pricing::RATE_TABLE_DATE, period_days, available, partial: self.partial, record_count: self.records, scanned_at: Utc::now().timestamp_millis(), today: today.to_string(), coverage_start: coverage.map(|date| date.to_string()), days, models }
+        History { rate_table_date: crate::pricing::RATE_TABLE_DATE, period_days, available, partial: self.partial, record_count: self.records, scanned_at: Utc::now().timestamp_millis(), today: today.to_string(), coverage_start: coverage.map(|date| date.to_string()), days, models, weekly_top_model }
     }
 }
 
@@ -420,6 +432,20 @@ mod tests {
         assert_eq!(parsed.records.len(),1);assert_eq!(parsed.records[0].tokens.total_tokens,60);
         let unknown=extract(ProviderId::Codex,Cursor::new(codex_count(&first,100,0,10)));assert_eq!(unknown.records.len(),1);
         let foreign=extract(ProviderId::Codex,Cursor::new(format!("{}\n{}",rows[0],rows[1])));assert!(foreign.records.is_empty());
+    }
+
+    #[test]
+    fn weekly_model_uses_only_the_last_seven_local_dates() {
+        let today = NaiveDate::from_ymd_opt(2027, 1, 1).unwrap();
+        let mut scan = Scanner::new(ProviderId::Codex, today, 90);
+        for (age, model, total_tokens) in [(7, "older", 1000), (6, "recent", 50), (1, "other", 70), (0, "recent", 40)] {
+            let date = today.checked_sub_days(Days::new(age)).unwrap();
+            scan.add(date, &Arc::from(model), &Tokens { total_tokens, ..Tokens::default() }, false);
+        }
+        let history = scan.finish(true, today);
+        assert_eq!(history.models[0].name, "older");
+        assert_eq!(history.weekly_top_model.as_deref(), Some("recent"));
+        assert_eq!(Scanner::new(ProviderId::Claude, today, 30).finish(true, today).weekly_top_model, None);
     }
 
     #[test]

@@ -76,6 +76,8 @@ Alerts appear in the app while it is running. They use fresh Codex or Cursor quo
 
 MeterLuma calculates today’s budget on your device using the remaining allowance, reset time and local clock. It stores no separate budget history.
 
+The recap and heatmap use the same local token history as the Activity tab. The app calculates the seven-day model ranking during the existing scan. The ranking stays on this device and is omitted from share cards and usage exports. Existing usage exports can still contain model names for the selected history window.
+
 Share cards are generated locally. An allowance card shows the provider, limit window and percentage remaining. A token card shows the provider, date range, a rounded total and seven daily bars. Neither image includes account labels, model names, costs or exact reset times. You can preview the image before saving it. MeterLuma does not post the image or upload it to a sharing service.
 
 Overview card collapse choices are stored in meterluma.settings.v2 as up to 80 scoped provider/opaque connection IDs. These keys do not copy account labels or directory paths. They are excluded from display-preference exports/imports and diagnostics. Collapsing changes only appearance: it does not pause refresh or mute alerts. Reset preferences clears collapse choices; Restore overview layout changes only card collapse, provider orders and menu-window selection, with in-page Undo. Theme, visibility, spacing, refresh, notification choices, connections and credentials are kept.

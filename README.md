@@ -52,6 +52,8 @@ You can also find the installers on [GitHub Releases](https://github.com/youssef
 ### In development for 0.2.0
 
 - **Today’s budget** appears below a live weekly or monthly dial with a known reset time. It spreads the remaining allowance evenly over the time until reset and shows the share for the rest of your local day. If you have 60% left, 60 hours until reset and 12 hours until midnight, the suggestion is 12% of your full limit. Select the budget for an explanation.
+- **Recap** shows the last seven local dates for a Codex or Claude profile with recorded history. See the token total, busiest date and most-used model by token count. A percentage compares the two most recent seven-day periods when both are complete and the earlier total is above zero. Today is still in progress.
+- **Explore the heatmap.** Select a date to see its exact token count. Brighter gold means more activity. Stripes mark dates before recorded history began. Use the arrow keys to move by day or week, Page Up and Page Down to jump six weeks, and Home or End to reach the first or last date.
 - **Share card** opens a preview on a supported provider’s detail page. Choose **Allowance** or **Tokens** when both are available, then **Save PNG**. The token chart needs seven consecutive days of recorded history ending today. A cached quota cannot be used for an allowance card.
 
 ## MeterLuma skill for Codex and Claude Code

@@ -4,6 +4,19 @@ import { num, plural } from '../runtime';
 // providers and menu-bar warnings. Cards are about 300 points wide; meter captions share one line with a
 // reset countdown. Usage-window names such as "Session" and "Weekly" come from the native catalog.
 export const provider = {
+  recap: {
+    tab: "Recap",
+    title: "Weekly recap",
+    comparison: "vs. prior week",
+    peak: "Busiest day",
+    model: "Top model",
+    heatmap: "Daily token heatmap",
+    earlier: "Earlier weeks",
+    later: "Later weeks",
+    less: "Less",
+    more: "More",
+    incomplete: "Some records are missing. Totals cover recorded usage only.",
+  },
   insights: {
     today: "Today’s budget",
     detail: "Suggested share of your full limit for the rest of today. It updates with usage and spreads what’s left evenly until reset.",

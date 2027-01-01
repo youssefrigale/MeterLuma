@@ -7,6 +7,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useState } from 'react';
 import { ClaudeExtraUsage } from './ClaudeExtraUsage';
 import { Icon } from './icons';
+import { WeeklyRecap } from './WeeklyRecap';
 import { UsageInsights } from './UsageInsights';
 import { UsageHistory } from './UsageHistory';
 import { retryCountdown } from './providerState';
@@ -134,6 +135,8 @@ export function QuickProvider({ provider, settings, now, detailed = false, conne
     {!settings.demo && provider.id === 'claude' && !provider.cached && metrics.length > 0 && provider.fetchedAt != null && <p className="quick-detail-caption" title={formatDateTime(provider.fetchedAt, settings.timeFormat)}>{m.provider.limits.lastChecked(formatTime(provider.fetchedAt, settings.timeFormat))}</p>}
     {detailed && provider.id === 'cursor' && <UnofficialNote className="quick-info"/>}
     {detailed && <UsageInsights provider={provider} primary={primary} now={now} demo={settings.demo}/>}
-    {detailed && <ProviderTabs name={provider.name} models={models()} plan={plan()}>{activity()}</ProviderTabs>}
+    {detailed && <ProviderTabs name={provider.name} models={models()} plan={plan()}
+      recap={!settings.demo && !provider.tokenOnly && provider.history?.available && provider.history.days.length > 0
+        ? <WeeklyRecap history={provider.history}/> : undefined}>{activity()}</ProviderTabs>}
   </article>;
 }

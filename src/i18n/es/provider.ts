@@ -4,6 +4,19 @@ import type { Messages } from '../en';
 const tokenCount = (tokens: number) => plural(tokens, { one: `${num(tokens)} token`, many: `${num(tokens)} de tokens`, other: `${num(tokens)} tokens` });
 
 export const provider: Messages['provider'] = {
+  recap: {
+    tab: "Resumen",
+    title: "Resumen semanal",
+    comparison: "vs. sem. anterior",
+    peak: "Día más activo",
+    model: "Modelo principal",
+    heatmap: "Mapa de uso diario de tokens",
+    earlier: "Semanas anteriores",
+    later: "Semanas siguientes",
+    less: "Menos",
+    more: "Más",
+    incomplete: "Faltan datos. Solo se incluye el uso registrado.",
+  },
   insights: {
     today: "Presupuesto de hoy",
     detail: "Parte del límite total sugerida para lo que queda de hoy. Se ajusta al uso y reparte el saldo uniformemente hasta el reinicio.",

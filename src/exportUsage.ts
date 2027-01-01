@@ -8,7 +8,8 @@ export const CURSOR_HISTORY_NOTE = 'Cursor token history is not recorded locally
 // Days before coverageStart have no local logs: they are exported as recorded=false with empty values, never as zero.
 function exportHistory(history: UsageHistory) {
   const range = coverage(history);
-  return { ...history, coverageStart: range.start, days: history.days.map(day => range.isRecorded(day.date)
+  const { weeklyTopModel: _localRanking, ...exported } = history;
+  return { ...exported, coverageStart: range.start, days: history.days.map(day => range.isRecorded(day.date)
     ? { ...day, recorded: true, estimatedCostUsd: dayCost(day) ?? null, unpricedTokens: day.unpricedTokens ?? 0 }
     : { date: day.date, recorded: false, inputTokens: null, cachedInputTokens: null, cacheWriteTokens: null, outputTokens: null, totalTokens: null, estimatedCostUsd: null, unpricedTokens: null }) };
 }

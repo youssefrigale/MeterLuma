@@ -7,17 +7,20 @@ type TabProps = {
   name: string;
   children: ReactNode;
   models?: ReactNode;
+  recap?: ReactNode;
   plan: ReactNode;
 };
 
-export function ProviderTabs({ name, children, models, plan }: TabProps) {
+export function ProviderTabs({ name, children, models, recap, plan }: TabProps) {
   const id = useId();
-  const [selected, select] = useState(0);
+  const [selectedTab, select] = useState('activity');
   const tabs = [
-    { label: m.provider.dial.activity, content: children },
-    ...(models ? [{ label: m.provider.dial.models, content: models }] : []),
-    { label: m.provider.codex.plan, content: plan },
+    { key: 'activity', label: m.provider.dial.activity, content: children },
+    ...(models ? [{ key: 'models', label: m.provider.dial.models, content: models }] : []),
+    ...(recap ? [{ key: 'recap', label: m.provider.recap.tab, content: recap }] : []),
+    { key: 'plan', label: m.provider.codex.plan, content: plan },
   ];
+  const selected = Math.max(0, tabs.findIndex(tab => tab.key === selectedTab));
   const count = tabs.length;
   function navigate(event: KeyboardEvent<HTMLDivElement>) {
     const direction = document.dir === 'rtl' ? -1 : 1;
@@ -27,15 +30,15 @@ export function ProviderTabs({ name, children, models, plan }: TabProps) {
     const index = next[event.key];
     if (typeof index !== 'number') return;
     event.preventDefault();
-    select(index);
+    select(tabs[index].key);
     event.currentTarget.querySelectorAll('button')[index].focus();
   }
   return <section className="provider-tabs">
     <div className="quick-tabs" role="tablist" aria-label={name} onKeyDown={navigate}>
-      {tabs.map(({ label }, index) => <button key={index} role="tab" id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`}
-        aria-selected={index === selected} tabIndex={index === selected ? 0 : -1} onClick={() => select(index)}>{label}</button>)}
+      {tabs.map(({ label }, index) => <button key={tabs[index].key} role="tab" id={`${id}-tab-${index}`} aria-controls={`${id}-panel-${index}`}
+        aria-selected={index === selected} tabIndex={index === selected ? 0 : -1} onClick={() => select(tabs[index].key)}>{label}</button>)}
     </div>
-    {tabs.map(({ content }, index) => <div key={index} role="tabpanel" id={`${id}-panel-${index}`} aria-labelledby={`${id}-tab-${index}`} hidden={index !== selected} tabIndex={0}>
+    {tabs.map(({ content }, index) => <div key={tabs[index].key} role="tabpanel" id={`${id}-panel-${index}`} aria-labelledby={`${id}-tab-${index}`} hidden={index !== selected} tabIndex={0}>
       {index === selected && content}
     </div>)}
   </section>;

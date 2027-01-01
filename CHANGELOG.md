@@ -3,6 +3,8 @@
 ## 0.2.0 (unreleased)
 
 - **Today’s budget** estimates how much of your weekly or monthly limit you can use for the rest of today. It adjusts as you use your allowance.
+- Open **Recap** in Codex or Claude details to compare the last seven days with the previous seven, see your busiest day and find the model that used the most tokens. Incomplete weeks are labeled.
+- Select a day in the token heatmap to inspect its activity across your chosen 30-, 90- or 365-day history window.
 - **Share card** previews a square image of your remaining allowance or seven days of recorded token activity. Choose **Save PNG** to save the preview locally. You decide where to share it.
 
 ## 0.1.9 (2026-12-31)

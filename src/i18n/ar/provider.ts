@@ -4,6 +4,19 @@ import type { Messages } from '../en';
 const tokenCount = (count: number) => plural(count, { zero: `${num(count)} رمز`, one: 'رمز واحد', two: 'رمزان', few: `${num(count)} رموز`, many: `${num(count)} رمزًا`, other: `${num(count)} رمز` });
 
 export const provider: Messages['provider'] = {
+  recap: {
+    tab: "الملخص",
+    title: "الملخص الأسبوعي",
+    comparison: "عن الأسبوع السابق",
+    peak: "اليوم الأنشط",
+    model: "النموذج الأبرز",
+    heatmap: "خريطة استخدام الرموز اليومية",
+    earlier: "الأسابيع السابقة",
+    later: "الأسابيع التالية",
+    less: "أقل",
+    more: "أكثر",
+    incomplete: "بعض السجلات مفقودة. يُحتسب الاستخدام المسجل فقط.",
+  },
   insights: {
     today: "حصة اليوم",
     detail: "النسبة المقترحة من الحد الإجمالي لبقية اليوم. تتغير مع الاستخدام وتوزّع المتبقي بالتساوي حتى تجدد الحصة.",

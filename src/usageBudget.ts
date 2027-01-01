@@ -1,4 +1,4 @@
-import { coverage } from './coverage';
+import { completeWeek } from './recordedWeek';
 import { additionalProvider } from './additional/model';
 import { localDate, providerNames, remainingPercent } from './format';
 import type { Metric, Provider, UsageHistory } from './model';
@@ -32,13 +32,10 @@ export type UsageCard = { brand: string } & (
 );
 
 function tokenCard(brand: string, now: number, history?: UsageHistory): UsageCard | undefined {
-  if (!history?.available || history.partial || history.today !== localDate(new Date(now))) return;
-  const { recorded } = coverage(history, history.days.slice(-7));
-  if (recorded.length !== 7 || recorded[6].date !== history.today) return;
-  const start = recorded[0].date;
-  if (!recorded.every(({ date, totalTokens }, i) =>
-    Date.parse(date) === Date.parse(start) + i * day && Number.isSafeInteger(totalTokens) && totalTokens >= 0)) return;
-  return { brand, kind: 'tokens', days: recorded.map(row => row.totalTokens), start, end: history.today };
+  if (!history || history.today !== localDate(new Date(now))) return;
+  const recorded = completeWeek(history);
+  if (!recorded) return;
+  return { brand, kind: 'tokens', days: recorded.map(row => row.totalTokens), start: recorded[0].date, end: history.today };
 }
 
 export function usageCards(provider: InsightSource, metric: Metric | undefined, now: number): UsageCard[] {

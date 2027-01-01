@@ -51,7 +51,7 @@ export interface Settings {
 }
 export interface Metric { label: string; usedPercent: number; resetAt: number | null; periodMinutes?: number }
 export interface UsageDay { date: string; inputTokens: number; cachedInputTokens: number; cacheWriteTokens: number; outputTokens: number; totalTokens: number; estimatedCostUsd?: number | null; unpricedTokens?: number; unpricedModels?: Record<string, number> }
-export interface UsageHistory { rateTableDate?: string; periodDays?: number; available: boolean; partial: boolean; recordCount: number; scannedAt: number; today: string; coverageStart?: string | null; days: UsageDay[]; models: { name: string; totalTokens: number }[] }
+export interface UsageHistory { weeklyTopModel?: string | null; rateTableDate?: string; periodDays?: number; available: boolean; partial: boolean; recordCount: number; scannedAt: number; today: string; coverageStart?: string | null; days: UsageDay[]; models: { name: string; totalTokens: number }[] }
 export interface Provider {
   id: ProviderId;
   name: string;

@@ -2,6 +2,19 @@ import { num, plural } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  recap: {
+    tab: "Woche",
+    title: "Wochenrückblick",
+    comparison: "zur Vorwoche",
+    peak: "Aktivster Tag",
+    model: "Top-Modell",
+    heatmap: "Tägliche Token-Nutzung",
+    earlier: "Frühere Wochen",
+    later: "Spätere Wochen",
+    less: "Weniger",
+    more: "Mehr",
+    incomplete: "Einige Daten fehlen. Nur erfasste Nutzung wird gezählt.",
+  },
   insights: {
     today: "Tagesbudget",
     detail: "Empfohlener Anteil des Gesamtlimits für den Rest des Tages. Er passt sich der Nutzung an und verteilt den Rest gleichmäßig bis zum Zurücksetzen.",

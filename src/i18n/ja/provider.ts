@@ -2,6 +2,19 @@ import { num } from '../runtime';
 import type { Messages } from '../en';
 
 export const provider: Messages['provider'] = {
+  recap: {
+    tab: "週間",
+    title: "週間まとめ",
+    comparison: "前週比",
+    peak: "最多利用日",
+    model: "主なモデル",
+    heatmap: "日別トークン使用量",
+    earlier: "前の週へ",
+    later: "次の週へ",
+    less: "少",
+    more: "多",
+    incomplete: "一部の記録がありません。記録された使用量のみを集計しています。",
+  },
   insights: {
     today: "今日の目安",
     detail: "上限全体に対して今日あとどれくらい使えるかの目安です。使用量に応じて更新され、残りの枠をリセットまでの時間で均等に配分します。",
