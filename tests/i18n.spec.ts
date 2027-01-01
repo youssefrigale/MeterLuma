@@ -34,6 +34,7 @@ test('the language picker lists every language under its own name and switches t
   await picker.click();
   await expect(page.getByRole('option')).toHaveText(['System language (English)', ...languages.map(language => language.name)]);
   await picker.press('Escape');
+  const savedLanguage = async () => JSON.parse(await page.evaluate(key => localStorage.getItem(key) ?? '{}', SETTINGS_KEY)).language;
   for (const language of [...translated, languages[0]]) {
     const catalog = catalogs[language.id];
     await picker.click();
@@ -43,11 +44,12 @@ test('the language picker lists every language under its own name and switches t
     await expect(page.locator('html')).toHaveAttribute('lang', language.id);
     await expect(page.locator('html')).toHaveAttribute('dir', language.rtl ? 'rtl' : 'ltr');
     await expect(page.locator('.quick-footer .quick-update')).toHaveText(catalog.panel.footer.nextUpdate(5));
-    expect((await nativeCalls(page)).filter(call => call.command === 'set_language').at(-1)?.args).toEqual({ language: language.id });
-    expect(JSON.parse(await page.evaluate(key => localStorage.getItem(key) ?? '{}', SETTINGS_KEY)).language).toBe(language.id);
+    await expect.poll(async () => (await nativeCalls(page)).filter(call => call.command === 'set_language').at(-1)?.args).toEqual({ language: language.id });
+    await expect.poll(savedLanguage).toBe(language.id);
   }
   await picker.click();
   await page.getByRole('option', { name: '日本語' }).click();
+  await expect.poll(savedLanguage).toBe('ja');
   await page.reload();
   await expect(page.getByRole('heading', { name: ja.panel.pages.overview, exact: true })).toBeVisible();
   await open(page, ja, 'settings');
